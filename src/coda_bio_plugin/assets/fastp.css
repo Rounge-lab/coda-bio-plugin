@@ -1,0 +1,23 @@
+.coda-bio-fastp__adapter-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.coda-bio-fastp__adapter-counts > * {
+  min-width: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.coda-bio-fastp__adapter-count > h3 {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+
+@media screen and (max-width: 48rem) {
+  .coda-bio-fastp__adapter-counts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

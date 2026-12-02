@@ -14,7 +14,7 @@ from workflow_coda.components import (
 from workflow_coda.context import RenderContext
 from workflow_coda.errors import ArtifactUnavailableError
 
-from ..shared.component_assets import BIO_CSS, BIO_TABLE_CSS, BIO_TABLE_JS
+from ..shared.component_assets import BIO_CSS, BIO_TABLE_CSS, BIO_TABLE_JS, load_css
 from ..shared.figures import FigureResult
 from .figures import (
     build_content_curves,
@@ -40,6 +40,13 @@ from .rendering import (
     summary_rows,
     table_html,
 )
+
+FASTP_CSS: Final[str] = load_css(
+    "coda_bio_plugin",
+    "assets/fastp.css",
+    distribution="coda-bio-plugin",
+)
+FASTP_ADAPTER_CUTTING_CSS: Final[str] = f"{FASTP_CSS}\n{BIO_TABLE_CSS}"
 
 
 def _read(
@@ -166,14 +173,23 @@ def render_adapter_cutting(
         + _adapter_sequence("Read 2 adapter sequence", adapters.read2_adapter_sequence)
         + "</dl>"
     )
-    counts = adapter_counts_html(
-        context,
-        "Read 1 adapter counts",
-        adapters.read1_adapter_counts,
-    ) + adapter_counts_html(
-        context,
-        "Read 2 adapter counts",
-        adapters.read2_adapter_counts,
+    counts = (
+        '<div class="coda-bio-fastp__adapter-counts">'
+        '<div class="coda-bio-fastp__adapter-count">'
+        + adapter_counts_html(
+            context,
+            "Read 1 adapter counts",
+            adapters.read1_adapter_counts,
+        )
+        + "</div>"
+        '<div class="coda-bio-fastp__adapter-count">'
+        + adapter_counts_html(
+            context,
+            "Read 2 adapter counts",
+            adapters.read2_adapter_counts,
+        )
+        + "</div>"
+        "</div>"
     )
     return _result(totals + sequences + counts, spec)
 
@@ -382,7 +398,7 @@ FASTP_COMPONENTS: Final[tuple[ReportComponent, ...]] = (
         description="Reported adapter trimming totals, sequences, and counts.",
         render=render_adapter_cutting,
         chrome=ComponentChrome.CARD,
-        css=BIO_TABLE_CSS,
+        css=FASTP_ADAPTER_CUTTING_CSS,
         js=BIO_TABLE_JS,
     ),
     ReportComponent(
