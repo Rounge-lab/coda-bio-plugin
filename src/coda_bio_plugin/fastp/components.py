@@ -174,6 +174,7 @@ def render_adapter_cutting(
         + "</dl>"
     )
     counts = (
+        '<div class="coda-bio-fastp__adapter-counts-container">'
         '<div class="coda-bio-fastp__adapter-counts">'
         '<div class="coda-bio-fastp__adapter-count">'
         + adapter_counts_html(
@@ -189,6 +190,7 @@ def render_adapter_cutting(
             adapters.read2_adapter_counts,
         )
         + "</div>"
+        "</div>"
         "</div>"
     )
     return _result(totals + sequences + counts, spec)
