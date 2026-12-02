@@ -364,6 +364,7 @@ def test_cli_seam_all_components_and_repeated_chart(tmp_path: Path) -> None:
     manifest = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "producer": {"name": "fastqc-seam", "version": "1"},
+        "dimensions": {},
         "artifacts": [
             {
                 "id": "fastqc",

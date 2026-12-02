@@ -50,6 +50,7 @@ def context(
     manifest = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "producer": {"name": "synthetic", "version": "1"},
+        "dimensions": {},
         "artifacts": [
             {
                 "id": "fastp",
