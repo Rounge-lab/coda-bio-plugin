@@ -69,11 +69,11 @@ Verifier criteria
 An empty list or empty string requires no modules. Names are case-sensitive;
 unknown names, duplicate names, empty names, and unknown criteria are rejected.
 
-Components
-----------
+Individual-report components
+----------------------------
 
-All components use the ``bio.fastqc_`` prefix. Each requires an artifact whose
-manifest format is ``bio.fastqc``.
+Single-artifact components use the ``bio.fastqc_`` prefix without ``multi_``.
+Each selects one artifact whose manifest format is ``bio.fastqc``.
 
 .. list-table::
    :header-rows: 1
@@ -115,8 +115,8 @@ manifest format is ``bio.fastqc``.
      - Adapter Content
      - Chart
 
-Parameters
-----------
+Individual-report parameters
+----------------------------
 
 Every component requires ``artifact``: the artifact **type** declared in the
 manifest. The artifact's format must be ``bio.fastqc``.
@@ -130,8 +130,8 @@ Overrepresented Sequences component is table-only; its table is not shown by
 default. Basic Statistics always renders its table and rejects
 ``include_table``. The overview also rejects ``include_table``.
 
-Output behavior
----------------
+Individual-report output behavior
+---------------------------------
 
 .. list-table::
    :header-rows: 1
@@ -157,12 +157,172 @@ Output behavior
    * - Caption
      - Optional visible text is rendered with the component content.
 
+Multi-report components
+-----------------------
+
+Multi-artifact components select FastQC artifacts across a dimension axis.
+Each selected artifact must have the ``bio.fastqc`` manifest format.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Component ID
+     - Output
+   * - ``bio.fastqc_multi_overview``
+     - Standard module statuses and counts, one row per sample
+   * - ``bio.fastqc_multi_basic_statistics``
+     - General Statistics table with reported status and derived duplication
+   * - ``bio.fastqc_multi_per_base_sequence_quality``
+     - Reported mean per-base quality lines
+   * - ``bio.fastqc_multi_per_sequence_quality_scores``
+     - Reported quality-count lines
+   * - ``bio.fastqc_multi_per_base_sequence_content``
+     - Separate percentage heatmaps for G, A, T, and C
+   * - ``bio.fastqc_multi_per_sequence_gc_content``
+     - Reported GC-count lines
+   * - ``bio.fastqc_multi_per_base_n_content``
+     - N-percentage heatmap
+   * - ``bio.fastqc_multi_sequence_length_distribution``
+     - Reported length-count lines
+   * - ``bio.fastqc_multi_sequence_duplication_levels``
+     - Separate total and deduplicated percentage heatmaps
+   * - ``bio.fastqc_multi_overrepresented_sequences``
+     - Combined reported sequence table
+   * - ``bio.fastqc_multi_adapter_content``
+     - Separate percentage heatmaps for supplied adapter columns
+
+Multi-report parameters
+-----------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Parameter
+     - Type
+     - Default
+     - Meaning
+   * - ``artifact``
+     - String
+     - Required
+     - Artifact-type template containing a placeholder for the selected
+       dimension.
+   * - ``dimension``
+     - String
+     - Required
+     - Lowercase dimension name, such as ``sample``.
+   * - ``axis``
+     - Non-empty list of value/token mappings
+     - Manifest dimension axis
+     - Explicit selected bindings, in display order.
+   * - ``caption``
+     - String
+     - None
+     - Visible explanatory text.
+   * - ``include_table``
+     - Boolean
+     - ``false``
+     - Chart components only: include complete reported data tables and
+       supplied module metadata.
+   * - ``max_visible_rows``
+     - Strictly positive integer
+     - Unrestricted
+     - Maximum visible body rows in each enhanced table viewport.
+       Booleans are rejected.
+   * - ``copy_rows``
+     - ``all`` or ``visible``
+     - ``all``
+     - Copy all matching rows, or only matching rows visible in the viewport.
+
+For dimension ``sample``, the artifact template supports:
+
+* ``{sample}`` and ``{sample.token}``: substitute the binding's token.
+* ``{sample.value}``: substitute the binding's display value.
+
+Expanded addresses must be valid artifact types and must be unique.
+Unsupported placeholders and unresolved braces are rejected.
+
+If ``axis`` is omitted, the manifest must declare the selected dimension.
+An explicit axis can select and reorder recorded bindings, but must retain
+their recorded value/token pairs. Without a manifest dimension catalog, an
+explicit axis supplies the bindings.
+
+The overview, General Statistics, and Overrepresented Sequences components
+always render their tables and reject ``include_table``. Chart status tables
+remain visible regardless of ``include_table``.
+
+Table policies apply independently to every table in a placement, including
+status, metadata, and complete-data tables. Viewport restrictions do not
+remove rows from the HTML. Sorting, filtering, copying, scrolling, and printing
+use workflow-coda's core table enhancements.
+
+Multi-report output behavior
+----------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Situation
+     - Behavior
+   * - Some artifacts unavailable
+     - Available samples still render. Unavailable selected samples remain
+       represented in status or availability rows.
+   * - All selected artifacts unavailable
+     - The component returns an unavailable outcome with explanations.
+   * - Required module missing
+     - The sample is shown as unavailable for that module. If no selected
+       sample carries the module, its component returns an unavailable
+       outcome.
+   * - Module present, with no data rows
+     - Its reported status remains visible with an empty-result message.
+       Empty modules do not contribute figure traces.
+   * - Malformed artifact
+     - Parsing and format errors are not converted into unavailable samples.
+   * - Missing bins or adapter columns
+     - Remain gaps or blank cells, not zero.
+   * - Supplied values
+     - No interpolation, rebinning, or normalization is performed.
+   * - Optional chart tables
+     - ``include_table: true`` preserves complete supplied rows and columns,
+       including additional columns, and supplied module metadata.
+
+Status colors and numeric bars
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Pass, Warn, and Fail are FastQC's reported module decisions. Status cells use
+the corresponding status icon and semantic background color. Unavailable
+cells are neutral.
+
+In General Statistics, numeric bars use one theme series color to show
+magnitude, not a QC judgment:
+
+* GC and duplication percentage bars use a fixed 0–100 scale.
+* Other numeric bars use the largest available value in their column.
+* Sequence-length ranges remain literal text without bars.
+* Missing values are displayed as Unavailable without bars.
+
+Duplication percentage is derived as 100 minus FastQC's reported
+Total Deduplicated Percentage. The Status column reports the Basic Statistics
+module decision; it does not assign individual QC decisions to the numeric
+columns.
+
+Additional reported Basic Statistics measures appear in a wide disclosure
+table, with one row per selected sample and one column per supplied measure.
+Absent measures are displayed as Unavailable.
+
+Line-chart colors indicate reported module status. Percentage heatmaps use
+theme series colors for numeric magnitude and a separate semantic status strip.
 
 Preview
 -------
 
-The example report includes every FastQC component using the bundled
-example data. Some components include their optional data tables.
+The example report includes single-report and multi-report FastQC components
+using the bundled example data. Some placements include optional data tables.
+
+The multi-sample tab uses three explicitly labelled demonstration replicas
+of the same verified report. They are not independent biological samples:
+their measurements and reported statuses are identical, and their curves
+overlap. The example also demonstrates restricted table viewports and
+visible-row copying.
 
 .. raw:: html
 
