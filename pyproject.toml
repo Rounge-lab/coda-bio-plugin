@@ -151,7 +151,8 @@ test = { depends-on = ["lint", "typecheck", "pytest"] }
 docs-preview-dir = "python -c \"from pathlib import Path; Path('docs/source/_static/previews').mkdir(parents=True, exist_ok=True)\""
 
 docs-fastqc-verify = { cmd = "workflow-coda verify verified-manifest.json fastqc_data.txt --id fastqc --type org.example.fastqc --format bio.fastqc --schema-version 1.0 --producer-name \"FastQC example\" --producer-version 1.0", cwd = "docs/examples/fastqc" }
-docs-preview-fastqc = { cmd = "workflow-coda build docs/examples/fastqc/verified-manifest.json docs/examples/fastqc/layout.yaml -o docs/source/_static/previews/fastqc.html", depends-on = ["docs-preview-dir", "docs-fastqc-verify"] }
+docs-fastqc-multi-prepare = { cmd = "python docs/examples/fastqc/prepare_multi_preview.py", depends-on = ["docs-fastqc-verify"] }
+docs-preview-fastqc = { cmd = "workflow-coda build docs/examples/fastqc/verified-manifest.json docs/examples/fastqc/layout.yaml -o docs/source/_static/previews/fastqc.html", depends-on = ["docs-preview-dir", "docs-fastqc-multi-prepare"] }
 
 docs-fastp-verify = { cmd = "workflow-coda verify verified-manifest.json fastp.json --id fastp --type org.example.fastp --format bio.fastp --schema-version 1.0 --producer-name \"fastp example\" --producer-version 1.0", cwd = "docs/examples/fastp" }
 docs-preview-fastp = { cmd = "workflow-coda build docs/examples/fastp/verified-manifest.json docs/examples/fastp/layout.yaml -o docs/source/_static/previews/fastp.html", depends-on = ["docs-preview-dir", "docs-fastp-verify"] }

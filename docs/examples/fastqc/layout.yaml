@@ -50,3 +50,71 @@ tabs:
           - id: bio.fastqc_adapter_content
             parameters:
               artifact: org.example.fastqc
+
+  - title: Multi-sample FastQC
+    components:
+      - id: bio.fastqc_multi_overview
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+          caption: >-
+            Demonstration replicas A, B, and C reference the same verified
+            FastQC report. They are not independent biological samples;
+            their measurements and reported statuses are identical.
+
+      - id: bio.fastqc_multi_basic_statistics
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+
+      - id: bio.fastqc_multi_per_base_sequence_quality
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+          include_table: true
+          max_visible_rows: 12
+          copy_rows: visible
+          caption: >-
+            Identical replica curves overlap. Use the legend to control
+            individual sample visibility.
+
+      - id: bio.fastqc_multi_per_sequence_quality_scores
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+
+      - id: bio.fastqc_multi_per_base_sequence_content
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+
+      - id: bio.fastqc_multi_per_sequence_gc_content
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+
+      - id: bio.fastqc_multi_per_base_n_content
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+          include_table: true
+
+      - id: bio.fastqc_multi_sequence_length_distribution
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+
+      - id: bio.fastqc_multi_sequence_duplication_levels
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+
+      - id: bio.fastqc_multi_overrepresented_sequences
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample
+
+      - id: bio.fastqc_multi_adapter_content
+        parameters:
+          artifact: "org.example.fastqc.{sample}"
+          dimension: sample

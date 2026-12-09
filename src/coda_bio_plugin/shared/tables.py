@@ -1,4 +1,4 @@
-"""Unrestricted tables using the installed workflow-coda core helpers.
+"""Tables using the installed workflow-coda core helpers.
 
 This private integration must be tested when workflow-coda is upgraded.
 """
@@ -19,8 +19,10 @@ def table_html(
     rows: tuple[tuple[str, ...], ...],
     *,
     artifact_type: str,
+    max_visible_rows: int | None = None,
+    copy_rows: str = "all",
 ) -> str:
-    """Preserve all supplied cells without width or viewport restrictions."""
+    """Preserve every supplied cell, with optional core viewport policy."""
     if not headers:
         return ""
 
@@ -32,8 +34,8 @@ def table_html(
         columns=None,
         caption=None,
         column_widths=None,
-        max_visible_rows=None,
-        copy_rows="all",
+        max_visible_rows=max_visible_rows,
+        copy_rows=copy_rows,
     )
     return _assemble_markup(
         rendered,

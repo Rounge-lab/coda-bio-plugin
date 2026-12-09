@@ -8,7 +8,8 @@ from workflow_coda.context import RenderContext
 from workflow_coda.core.table import _controls_bar, _sort_icons_html
 from workflow_coda.errors import ArtifactReadError
 
-from .multi_rendering import SampleReport
+from .multi_parameters import MultiRenderSpec
+from .multi_rendering import SampleModule, SampleReport
 from .parser import MODULE_NAMES, FastqcModule
 from .rendering import STATUS_PRESENTATION
 
@@ -39,6 +40,7 @@ def _status_cell(status: str | None) -> Cell:
 
 
 def _cell_html(
+    context: RenderContext,
     cell: Cell,
     *,
     maximum: float,
@@ -46,16 +48,21 @@ def _cell_html(
     bars: bool,
 ) -> str:
     text = html.escape(cell.text)
-    if cell.status is not None:
-        token = STATUS_PRESENTATION[cell.status][1]
-        text = (
-            '<span class="coda-bio-fastqc-multi__status" '
-            f'style="border-left-color: var(--coda-{token});">'
-            f"{text}</span>"
-        )
-
     decoration = ""
-    if bars and cell.number is not None and maximum > 0:
+    icon = ""
+    if cell.status is not None:
+        icon_name, token, _label = STATUS_PRESENTATION[cell.status]
+        decoration = (
+            '<span class="coda-bio-fastqc-multi__status-background" '
+            f'aria-hidden="true" style="background: var(--coda-{token});">'
+            "</span>"
+        )
+        icon = (
+            '<span class="coda-bio-fastqc-multi__status-icon" '
+            f'aria-hidden="true" style="color: var(--coda-{token});">'
+            f"{context.icons.load(icon_name).markup}</span>"
+        )
+    elif bars and cell.number is not None and maximum > 0:
         width = min(100.0, max(0.0, cell.number / maximum * 100))
         decoration = (
             '<span class="coda-bio-fastqc-multi__bar" aria-hidden="true" '
@@ -66,7 +73,7 @@ def _cell_html(
     return (
         '<td class="coda-bio-fastqc-multi__cell">'
         f'{decoration}<span class="coda-bio-fastqc-multi__value">'
-        f"{text}</span></td>"
+        f"{icon}{text}</span></td>"
     )
 
 
@@ -89,6 +96,9 @@ def decorated_table_html(
     context: RenderContext,
     columns: tuple[Column, ...],
     rows: tuple[tuple[Cell, ...], ...],
+    spec: MultiRenderSpec,
+    *,
+    bar_series_index: int | None = None,
 ) -> str:
     """Reuse core enhancements while preserving decorated cells' plain text.
 
@@ -124,9 +134,10 @@ def decorated_table_html(
         "<tr>"
         + "".join(
             _cell_html(
+                context,
                 cell,
                 maximum=maxima[index],
-                series_index=index,
+                series_index=(index if bar_series_index is None else bar_series_index),
                 bars=columns[index].bars,
             )
             for index, cell in enumerate(row)
@@ -134,9 +145,15 @@ def decorated_table_html(
         + "</tr>"
         for row in rows
     )
+    limit_attribute = (
+        f' data-max-visible-rows="{spec.max_visible_rows}"'
+        if spec.max_visible_rows is not None
+        else ""
+    )
     return (
         '<div class="coda-table coda-bio-fastqc-multi__table" '
-        f'data-copy-rows="all" style="{_palette_style(context, len(columns))}">'
+        f'data-copy-rows="{spec.copy_rows}"{limit_attribute} '
+        f'style="{_palette_style(context, len(columns))}">'
         f"{_controls_bar(context)}"
         '<div class="coda-table__viewport"><table><thead><tr>'
         f"{''.join(headers)}</tr></thead><tbody>{body}</tbody>"
@@ -144,9 +161,39 @@ def decorated_table_html(
     )
 
 
+def _module_availability(sample: SampleModule) -> str:
+    if sample.module is None:
+        return sample.unavailable or "Module unavailable"
+    if not sample.module.rows:
+        return "This module contains no data rows."
+    return "Available"
+
+
+def module_status_html(
+    context: RenderContext,
+    samples: tuple[SampleModule, ...],
+    spec: MultiRenderSpec,
+) -> str:
+    rows = tuple(
+        (
+            Cell(sample.sample.address.binding.value),
+            _status_cell(sample.module.status if sample.module is not None else None),
+            Cell(_module_availability(sample)),
+        )
+        for sample in samples
+    )
+    return decorated_table_html(
+        context,
+        (Column("Sample"), Column("Status"), Column("Availability")),
+        rows,
+        spec,
+    )
+
+
 def overview_html(
     context: RenderContext,
     cohort: tuple[SampleReport, ...],
+    spec: MultiRenderSpec,
 ) -> str:
     columns = (
         Column("Sample"),
@@ -156,6 +203,7 @@ def overview_html(
             Column(label, numeric=True)
             for label in ("Pass", "Warn", "Fail", "Unavailable")
         ),
+        Column("Availability"),
     )
     rows = []
     for sample in cohort:
@@ -181,6 +229,11 @@ def overview_html(
                 ),
                 *(_status_cell(status) for status in statuses),
                 *(Cell(str(count), number=float(count)) for count in counts),
+                Cell(
+                    "Available"
+                    if sample.report is not None
+                    else sample.unavailable or "Artifact unavailable"
+                ),
             )
         )
 
@@ -204,7 +257,7 @@ def overview_html(
         if additional
         else ""
     )
-    return decorated_table_html(context, columns, tuple(rows)) + disclosure
+    return decorated_table_html(context, columns, tuple(rows), spec) + disclosure
 
 
 def _measure(module: FastqcModule | None, name: str) -> str | None:
@@ -265,9 +318,12 @@ def _duplication_cell(sample: SampleReport) -> Cell:
 def basic_statistics_html(
     context: RenderContext,
     cohort: tuple[SampleReport, ...],
+    spec: MultiRenderSpec,
 ) -> str:
     columns = (
         Column("Sample"),
+        Column("Status"),
+        Column("Availability"),
         Column("Total sequences", numeric=True, bars=True),
         Column("Sequences flagged as poor quality", numeric=True, bars=True),
         Column("Sequence length", numeric=True, bars=True),
@@ -275,7 +331,6 @@ def basic_statistics_html(
         Column("Duplication percentage", numeric=True, bars=True, maximum=100),
     )
     rows = []
-    details: list[tuple[Cell, ...]] = []
     main_measures = {
         "Total Sequences",
         "Sequences flagged as poor quality",
@@ -301,6 +356,16 @@ def basic_statistics_html(
         rows.append(
             (
                 Cell(sample.address.binding.value),
+                _status_cell(module.status if module is not None else None),
+                Cell(
+                    sample.unavailable or "Basic Statistics module unavailable"
+                    if module is None
+                    else (
+                        "Available"
+                        if module.rows
+                        else "This module contains no data rows."
+                    )
+                ),
                 _numeric_cell(
                     _measure(module, "Total Sequences"),
                     label="Total Sequences",
@@ -321,26 +386,45 @@ def basic_statistics_html(
                 _duplication_cell(sample),
             )
         )
-        if module is not None:
-            details.extend(
+
+    measures = tuple(
+        dict.fromkeys(
+            measure
+            for sample in cohort
+            if sample.report is not None
+            for module in sample.report.modules
+            if module.name == "Basic Statistics"
+            for measure, _value in module.rows
+            if measure not in main_measures
+        )
+    )
+    additional = ""
+    if measures:
+        detail_rows: list[tuple[Cell, ...]] = []
+        for sample in cohort:
+            module = (
+                sample.report.find_module("Basic Statistics")
+                if sample.report is not None
+                else None
+            )
+            detail_rows.append(
                 (
                     Cell(sample.address.binding.value),
-                    Cell(measure),
-                    Cell(value),
+                    *(
+                        Cell(value if value is not None else "Unavailable")
+                        for measure in measures
+                        for value in (_measure(module, measure),)
+                    ),
                 )
-                for measure, value in module.rows
-                if measure not in main_measures
             )
-
-    additional = ""
-    if details:
         additional = (
             '<details class="coda-bio-fastqc-multi__additional">'
             "<summary>Additional reported statistics</summary>"
             + decorated_table_html(
                 context,
-                (Column("Sample"), Column("Measure"), Column("Value")),
-                tuple(details),
+                (Column("Sample"), *(Column(measure) for measure in measures)),
+                tuple(detail_rows),
+                spec,
             )
             + "</details>"
         )
@@ -349,17 +433,28 @@ def basic_statistics_html(
         "Duplication percentage is derived as 100 minus FastQC’s reported "
         "Total Deduplicated Percentage. Percentage bars use a 0–100 scale; "
         "other numeric bars use the largest available value in their column. "
-        "Sequence-length ranges remain literal text. Bars show magnitude, "
-        "not a QC judgment.</p>"
+        "Sequence-length ranges remain literal text. "
+        "Numeric bars use a theme series color to show magnitude, "
+        "not a QC judgment. Only the Status column represents FastQC’s "
+        "reported module decision.</p>"
     )
     return (
-        decorated_table_html(context, columns, tuple(rows)) + explanation + additional
+        decorated_table_html(
+            context,
+            columns,
+            tuple(rows),
+            spec,
+            bar_series_index=0,
+        )
+        + explanation
+        + additional
     )
 
 
 def overrepresented_sequences_html(
     context: RenderContext,
     cohort: tuple[SampleReport, ...],
+    spec: MultiRenderSpec,
 ) -> str:
     columns = (
         Column("Sample"),
@@ -399,7 +494,7 @@ def overrepresented_sequences_html(
                     Cell(row[indices["Possible Source"]]),
                 )
             )
-    table = decorated_table_html(context, columns, tuple(rows))
+    table = decorated_table_html(context, columns, tuple(rows), spec)
     empty = (
         '<p class="coda-bio__empty">'
         "No overrepresented-sequence rows were supplied by the available modules."

@@ -17,6 +17,7 @@ from workflow_coda.context import RenderContext
 from ..shared.assets import load_css
 from ..shared.component_assets import BIO_TABLE_CSS, BIO_TABLE_JS
 from ..shared.rendering import caption_html, disclosure_html
+from ..shared.tables import table_html
 from . import multi_figures
 from .multi_figures import MultiFigureBuilder
 from .multi_parameters import MultiRenderSpec, parse_multi_parameters
@@ -28,10 +29,10 @@ from .multi_rendering import (
 )
 from .multi_tables import (
     basic_statistics_html,
+    module_status_html,
     overrepresented_sequences_html,
     overview_html,
 )
-from .rendering import STATUS_PRESENTATION, table_html
 
 _NAMESPACE: Final[str] = "coda-bio"
 _MULTI_CSS: Final[str] = (
@@ -45,7 +46,7 @@ _MULTI_CSS: Final[str] = (
 )
 
 type TableBuilder = Callable[
-    [RenderContext, tuple[SampleReport, ...]],
+    [RenderContext, tuple[SampleReport, ...], MultiRenderSpec],
     str,
 ]
 type ComponentRenderer = Callable[
@@ -94,57 +95,10 @@ def _module_unavailable_message(
     return f"{component_id}: no selected samples carry the required module. {findings}"
 
 
-def _status_html(status: str) -> str:
-    _, token, label = STATUS_PRESENTATION[status]
-    return (
-        '<span class="coda-bio-fastqc-multi__status" '
-        f'style="border-left-color: var(--coda-{token});">'
-        f"{html.escape(label)}</span>"
-    )
-
-
-def _artifact_notices(cohort: tuple[SampleReport, ...]) -> str:
-    items = [
-        "<li>"
-        f"{html.escape(sample.address.binding.value)}: Unavailable — "
-        f"{html.escape(sample.unavailable or 'Artifact unavailable')}"
-        "</li>"
-        for sample in cohort
-        if sample.report is None
-    ]
-    if not items:
-        return ""
-    return (
-        '<ul class="coda-bio-fastqc-multi__samples" '
-        'aria-label="Unavailable samples">'
-        f"{''.join(items)}</ul>"
-    )
-
-
-def _module_notices(samples: tuple[SampleModule, ...]) -> str:
-    """Show statuses and distinguish unavailable modules from empty results."""
-    items = []
-    for sample in samples:
-        label = html.escape(sample.sample.address.binding.value)
-        module = sample.module
-        if module is None:
-            items.append(
-                f"<li>{label}: Unavailable — "
-                f"{html.escape(sample.unavailable or 'Module unavailable')}</li>"
-            )
-        else:
-            empty = " — This module contains no data rows." if not module.rows else ""
-            items.append(f"<li>{label}{_status_html(module.status)}{empty}</li>")
-    return (
-        '<ul class="coda-bio-fastqc-multi__samples" '
-        'aria-label="Sample module statuses">'
-        f"{''.join(items)}</ul>"
-    )
-
-
 def _module_metadata(
     context: RenderContext,
     samples: tuple[SampleModule, ...],
+    spec: MultiRenderSpec,
 ) -> str:
     """Preserve all supplied metadata separately from optional data tables."""
     rows = tuple(
@@ -160,13 +114,19 @@ def _module_metadata(
     if not rows:
         return ""
     return "<h4>Reported module metadata</h4>" + table_html(
-        context, ("Sample", "Measure", "Value"), rows
+        context,
+        ("Sample", "Measure", "Value"),
+        rows,
+        artifact_type="bio.fastqc",
+        max_visible_rows=spec.max_visible_rows,
+        copy_rows=spec.copy_rows,
     )
 
 
 def _complete_tables(
     context: RenderContext,
     samples: tuple[SampleModule, ...],
+    spec: MultiRenderSpec,
 ) -> str:
     """Keep every supplied column, including additional recognized columns."""
     sections = []
@@ -175,7 +135,18 @@ def _complete_tables(
         if module is None:
             continue
         label = html.escape(sample.sample.address.binding.value)
-        table = table_html(context, module.header, module.rows) if module.header else ""
+        table = (
+            table_html(
+                context,
+                module.header,
+                module.rows,
+                artifact_type=sample.sample.address.artifact_type,
+                max_visible_rows=spec.max_visible_rows,
+                copy_rows=spec.copy_rows,
+            )
+            if module.header
+            else ""
+        )
         empty = (
             '<p class="coda-bio__empty">This module contains no data rows.</p>'
             if not module.rows
@@ -216,16 +187,20 @@ def _render_table(
     if not any(sample.report is not None for sample in cohort):
         return RenderedComponent.unavailable(_unavailable_message(component_id, cohort))
 
-    notices = _artifact_notices(cohort)
+    notices = ""
     if module_name is not None:
         samples = select_modules(component_id, cohort, module_name)
         if not any(sample.module is not None for sample in samples):
             return RenderedComponent.unavailable(
                 _module_unavailable_message(component_id, samples)
             )
-        notices = _module_notices(samples)
+        # General Statistics embeds status and availability in its own rows.
+        if module_name != "Basic Statistics":
+            notices = module_status_html(context, samples, spec)
 
-    return RenderedComponent.from_html(_wrap(notices + builder(context, cohort), spec))
+    return RenderedComponent.from_html(
+        _wrap(notices + builder(context, cohort, spec), spec)
+    )
 
 
 def _render_chart(
@@ -249,14 +224,15 @@ def _render_chart(
             _module_unavailable_message(component_id, samples)
         )
 
-    prefix = _module_notices(samples) + _module_metadata(context, samples)
+    prefix = module_status_html(context, samples, spec)
     suffix = (
         f'<p class="coda-bio__explanation">{html.escape(explanation)}</p>'
         if explanation
         else ""
     )
     if spec.include_table:
-        suffix += _complete_tables(context, samples)
+        suffix += _module_metadata(context, samples, spec)
+        suffix += _complete_tables(context, samples, spec)
 
     if not any(sample.module is not None and sample.module.rows for sample in samples):
         return RenderedComponent.from_html(_wrap(prefix + suffix, spec))
@@ -421,7 +397,8 @@ _CHART_DEFINITIONS: Final[tuple[tuple[str, str, str, MultiFigureBuilder, str], .
         "Reported total and deduplicated percentages across selected samples.",
         multi_figures.build_sequence_duplication_levels,
         "Total and deduplicated percentages are separate views. "
-        "Reported metadata is preserved below the sample statuses.",
+        "Reported metadata and complete data tables are shown when "
+        "include_table is enabled.",
     ),
     (
         "adapter_content",

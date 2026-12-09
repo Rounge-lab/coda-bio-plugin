@@ -356,6 +356,11 @@ def _subplot_updates(theme: Theme, count: int) -> dict[str, JsonValue]:
         for axis in ("xaxis", "yaxis"):
             for property_name in ("gridcolor", "linecolor", "zerolinecolor"):
                 updates[f"{axis}{suffix}.{property_name}"] = theme.colors["border"]
+
+    ink = theme.text_on(theme.colors["surface"])
+    for index in range(count * 2):
+        updates[f"annotations[{index}].font.color"] = ink
+        updates[f"annotations[{index}].font.family"] = theme.font_body
     return updates
 
 
@@ -372,6 +377,10 @@ def _heatmaps(
         raise ValueError("Multi-FastQC heatmaps require non-empty modules and series")
 
     go = plotly(subject="Multi-FastQC")
+    count = len(columns)
+    panel_height = max(220, len(samples) * 22)
+    panel_gap = 90
+    plot_height = count * panel_height + (count - 1) * panel_gap
     # Imported only after the lazy Plotly gate above.
     from plotly.subplots import make_subplots
 
@@ -380,7 +389,7 @@ def _heatmaps(
         cols=2,
         column_widths=[0.94, 0.06],
         horizontal_spacing=0.02,
-        vertical_spacing=min(0.08, 0.3 / len(columns)),
+        vertical_spacing=panel_gap / plot_height if count > 1 else 0,
         subplot_titles=tuple(
             title for column in columns for title in (html.escape(column), "Status")
         ),
@@ -458,9 +467,15 @@ def _heatmaps(
             type="category",
             categoryorder="array",
             categoryarray=[html.escape(label) for label in bins],
-            title_text=html.escape(bin_column),
+            title_text=None,
+            automargin=True,
             row=index + 1,
             col=1,
+        )
+        figure.update_xaxes(
+            showticklabels=False,
+            row=index + 1,
+            col=2,
         )
         for col in (1, 2):
             figure.update_yaxes(
@@ -474,9 +489,41 @@ def _heatmaps(
             )
 
     style_figure(figure, pair.light, bin_column, "Sample")
-    figure.update_layout(
-        height=max(360, 180 + len(samples) * 22) * len(columns),
+
+    # style_figure may set the first axis title; clear every x-axis title
+    # before placing the shared title below the final numeric panel.
+    figure.update_xaxes(title_text=None)
+    figure.update_xaxes(
+        title_text=html.escape(bin_column),
+        title_standoff=16,
+        row=count,
+        col=1,
     )
+    figure.update_yaxes(automargin=True)
+
+    figure.update_layout(
+        height=plot_height + 150,
+        margin={"t": 65, "b": 85},
+    )
+
+    # Reserve a small pixel-based offset above each panel for its title.
+    for index in range(count):
+        suffix = "" if index == 0 else str(index * 2 + 1)
+        domain = figure.layout[f"yaxis{suffix}"].domain
+        bottom, top = domain
+        for annotation in figure.layout.annotations[index * 2 : index * 2 + 2]:
+            annotation.update(
+                y=top + 12 / plot_height,
+                yanchor="bottom",
+                font={"size": 14},
+            )
+
+        figure.data[index * 2].update(
+            colorbar={
+                "len": (top - bottom) * 0.85,
+                "y": (top + bottom) / 2,
+            }
+        )
     binding = bind_theme(
         pair,
         lambda theme: _heatmap_updates(theme, len(columns)),

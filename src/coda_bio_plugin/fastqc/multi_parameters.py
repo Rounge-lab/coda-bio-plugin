@@ -8,6 +8,7 @@ from typing import Final
 from pydantic import TypeAdapter, ValidationError
 from workflow_coda.components import ComponentParameters
 from workflow_coda.context import RenderContext
+from workflow_coda.core.table import _copy_rows_from, _max_visible_rows_from
 from workflow_coda.manifest.dimensions import (
     DimensionAxis,
     DimensionName,
@@ -38,6 +39,8 @@ class MultiRenderSpec:
     samples: tuple[SampleAddress, ...]
     caption: str | None
     include_table: bool
+    max_visible_rows: int | None
+    copy_rows: str
 
 
 def _dimension(
@@ -171,8 +174,16 @@ def parse_multi_parameters(
         component_id,
         parameters,
         supports_table=supports_table,
-        extra_parameters=frozenset({"dimension", "axis"}),
+        extra_parameters=frozenset(
+            {"dimension", "axis", "max_visible_rows", "copy_rows"}
+        ),
     )
+    try:
+        max_visible_rows = _max_visible_rows_from(parameters)
+        copy_rows = _copy_rows_from(parameters)
+    except ValueError as exc:
+        message = str(exc).removeprefix("core.table: ")
+        raise ValueError(f"{component_id}: {message}") from exc
     dimension = _dimension(component_id, parameters)
     axis = _resolve_axis(context, component_id, parameters, dimension)
     pattern = _template_pattern(component_id, common.artifact_type, dimension)
@@ -194,4 +205,6 @@ def parse_multi_parameters(
         samples=samples,
         caption=common.caption,
         include_table=common.include_table,
+        max_visible_rows=max_visible_rows,
+        copy_rows=copy_rows,
     )

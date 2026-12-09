@@ -13,15 +13,6 @@
   position: relative;
 }
 
-.coda-bio-fastqc-multi__status {
-  display: inline-block;
-  border: 1px solid var(--coda-border);
-  border-left-width: 4px;
-  border-radius: 4px;
-  padding: 0.15rem 0.4rem;
-  white-space: nowrap;
-}
-
 .coda-bio-fastqc-multi__additional {
   margin-top: 0.75rem;
 }
@@ -50,17 +41,21 @@ html[data-coda-theme="dark"] .coda-bio-fastqc-multi__bar {
   }
 }
 
-.coda-bio-fastqc-multi__samples {
+.coda-bio-fastqc-multi__status-background {
+  position: absolute;
+  inset: 0;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.coda-bio-fastqc-multi__status-icon {
+  display: inline-flex;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+
+.coda-bio-fastqc-multi__table {
   margin: 0.75rem 0;
-  padding-left: 1.5rem;
-}
-
-.coda-bio-fastqc-multi__samples li {
-  margin: 0.35rem 0;
-}
-
-.coda-bio-fastqc-multi__samples .coda-bio-fastqc-multi__status {
-  margin-left: 0.4rem;
 }
 
 @media print {
@@ -70,7 +65,8 @@ html[data-coda-theme="dark"] .coda-bio-fastqc-multi__bar {
     content-visibility: visible;
   }
 
-  .coda-bio-fastqc-multi__bar {
+  .coda-bio-fastqc-multi__bar,
+  .coda-bio-fastqc-multi__status-background {
     print-color-adjust: exact;
   }
 }
