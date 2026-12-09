@@ -1,0 +1,76 @@
+.coda-bio-fastqc-multi__cell {
+  position: relative;
+}
+
+.coda-bio-fastqc-multi__bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.coda-bio-fastqc-multi__value {
+  position: relative;
+}
+
+.coda-bio-fastqc-multi__status {
+  display: inline-block;
+  border: 1px solid var(--coda-border);
+  border-left-width: 4px;
+  border-radius: 4px;
+  padding: 0.15rem 0.4rem;
+  white-space: nowrap;
+}
+
+.coda-bio-fastqc-multi__additional {
+  margin-top: 0.75rem;
+}
+
+.coda-bio-fastqc-multi__additional > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.coda-bio-fastqc-multi__additional > summary:focus-visible {
+  outline: 2px solid var(--coda-primary);
+  outline-offset: 2px;
+}
+
+.coda-bio-fastqc-multi__bar {
+  background: var(--bio-multi-bar-light);
+}
+
+html[data-coda-theme="dark"] .coda-bio-fastqc-multi__bar {
+  background: var(--bio-multi-bar-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-coda-theme]) .coda-bio-fastqc-multi__bar {
+    background: var(--bio-multi-bar-dark);
+  }
+}
+
+.coda-bio-fastqc-multi__samples {
+  margin: 0.75rem 0;
+  padding-left: 1.5rem;
+}
+
+.coda-bio-fastqc-multi__samples li {
+  margin: 0.35rem 0;
+}
+
+.coda-bio-fastqc-multi__samples .coda-bio-fastqc-multi__status {
+  margin-left: 0.4rem;
+}
+
+@media print {
+  .coda-bio-fastqc-multi__additional,
+  .coda-bio-fastqc-multi__additional > * {
+    display: block;
+    content-visibility: visible;
+  }
+
+  .coda-bio-fastqc-multi__bar {
+    print-color-adjust: exact;
+  }
+}
