@@ -104,7 +104,10 @@ def payload() -> dict[str, JsonValue]:
 
 def test_registration() -> None:
     registered = tuple(
-        item for item in get_plugin().components if item.id.startswith("bio.fastp_")
+        item
+        for item in get_plugin().components
+        if item.id.startswith("bio.fastp_")
+        and not item.id.startswith("bio.fastp_multi_")
     )
     assert registered == FASTP_COMPONENTS
     assert all(item.chrome is ComponentChrome.CARD for item in registered)

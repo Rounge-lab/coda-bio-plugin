@@ -1,0 +1,198 @@
+"""Multi-fastp figure data, gaps, panel policies, and theme bindings."""
+
+from types import SimpleNamespace
+from typing import cast
+
+import pytest
+from workflow_coda.theme import ThemePair
+
+from coda_bio_plugin.fastp import multi_figures as figures
+from coda_bio_plugin.fastp.multi_rendering import SampleSection
+from coda_bio_plugin.fastp.parser import (
+    FastpFilteringResult,
+    FastpInsertSize,
+    FastpRead,
+)
+
+pytest.importorskip("plotly")
+
+
+@pytest.fixture
+def pair() -> ThemePair:
+    def theme(series: tuple[str, ...]) -> SimpleNamespace:
+        return SimpleNamespace(
+            series=series,
+            colors={
+                "surface": "#ffffff",
+                "border": "#888888",
+            },
+            font_body="sans-serif",
+            text_on=lambda background: "#111111",
+        )
+
+    return cast(
+        ThemePair,
+        SimpleNamespace(
+            light=theme(("#112233", "#445566", "#778899")),
+            dark=theme(("#aabbcc", "#ddeeff", "#8899aa")),
+        ),
+    )
+
+
+def sample[T](label: str, section: T | None) -> SampleSection[T]:
+    return cast(
+        SampleSection[T],
+        SimpleNamespace(
+            sample=SimpleNamespace(
+                address=SimpleNamespace(
+                    binding=SimpleNamespace(value=label),
+                )
+            ),
+            section=section,
+            unavailable=None if section is not None else "Unavailable",
+        ),
+    )
+
+
+def read(cycles: int) -> FastpRead:
+    return FastpRead(
+        total_reads=10,
+        total_bases=100,
+        q20_bases=90,
+        q30_bases=80,
+        q40_bases=None,
+        total_cycles=cycles,
+        quality_curves={
+            name: tuple(30.0 + index for index in range(cycles))
+            for name in ("A", "T", "C", "G", "mean")
+        },
+        content_curves={
+            name: tuple(0.25 for _ in range(cycles))
+            for name in ("A", "T", "C", "G", "N", "GC")
+        },
+        kmer_count=None,
+    )
+
+
+def test_filtering_preserves_absent_optional_outcome(pair: ThemePair) -> None:
+    samples = (
+        sample("A", FastpFilteringResult(10, 2, 1, 0)),
+        sample("B", FastpFilteringResult(20, 3, 0, 1, 0)),
+    )
+    figure, _description, binding = figures.build_filtering_result(pair, samples)
+    data = figure.to_plotly_json()
+
+    assert data["layout"]["barmode"] == "stack"
+    assert len(data["data"]) == 5
+    assert list(data["data"][-1]["x"]) == [None, 0]
+    assert data["data"][0]["orientation"] == "h"
+    assert len(binding.light.traces) == 5
+    assert len(binding.dark.traces) == 5
+
+
+def test_all_zero_filtering_is_valid(pair: ThemePair) -> None:
+    figure, _description, _binding = figures.build_filtering_result(
+        pair,
+        (sample("A", FastpFilteringResult(0, 0, 0, 0)),),
+    )
+    assert all(list(trace["x"]) == [0] for trace in figure.to_plotly_json()["data"])
+
+
+def test_insert_size_preserves_zeros_and_missing_tails(pair: ThemePair) -> None:
+    samples: tuple[SampleSection[FastpInsertSize], ...] = (
+        sample("Missing", None),
+        sample("A", FastpInsertSize(1, 99, (0, 3))),
+        sample("B", FastpInsertSize(2, 7, (1, 2, 4))),
+    )
+    figure, description, binding = figures.build_insert_size(pair, samples)
+    data = figure.to_plotly_json()["data"]
+
+    assert list(data[0]["x"]) == [0, 1, 2]
+    assert list(data[0]["y"]) == [0, 3, None]
+    assert list(data[1]["y"]) == [1, 2, 4]
+    assert data[0]["connectgaps"] is False
+    assert data[0]["line"]["color"] == "#445566"
+    assert binding.dark.traces[0]["line.color"] == "#ddeeff"
+    assert "Unknown counts are not plotted" in description
+
+
+def test_quality_has_five_panels_and_shared_range(pair: ThemePair) -> None:
+    figure, _description, binding = figures.build_quality_curves(
+        pair,
+        (sample("A", read(2)), sample("B", read(3))),
+    )
+    data = figure.to_plotly_json()
+
+    assert len(data["data"]) == 10
+    assert data["layout"]["annotations"][0]["text"] == "Mean quality"
+    assert list(data["data"][0]["y"]) == [30.0, 31.0, None]
+    assert sum(trace["showlegend"] for trace in data["data"]) == 2
+    assert len(binding.dark.traces) == 10
+
+    first_range = data["layout"]["yaxis"]["range"]
+    for index in range(2, 6):
+        assert data["layout"][f"yaxis{index}"]["range"] == first_range
+        assert f"yaxis{index}.linecolor" in binding.dark.layout
+
+
+def test_content_has_six_fixed_percentage_panels(pair: ThemePair) -> None:
+    samples: tuple[SampleSection[FastpRead], ...] = (
+        sample("A", read(2)),
+        sample("Missing", None),
+        sample("B", read(3)),
+    )
+    figure, _description, binding = figures.build_content_curves(pair, samples)
+    data = figure.to_plotly_json()
+
+    assert len(data["data"]) == 6
+    for trace in data["data"]:
+        assert trace["zmin"] == 0
+        assert trace["zmax"] == 100
+        assert list(trace["y"]) == ["A", "Missing", "B"]
+        assert list(trace["z"][0]) == [25.0, 25.0, None]
+        assert list(trace["z"][1]) == [None, None, None]
+        assert list(trace["z"][2]) == [25.0, 25.0, 25.0]
+        assert trace["hoverongaps"] is False
+
+    assert len(binding.dark.traces) == 6
+    assert "yaxis6.linecolor" in binding.dark.layout
+
+
+def test_empty_sections_do_not_create_quality_traces(pair: ThemePair) -> None:
+    figure, _description, binding = figures.build_quality_curves(
+        pair,
+        (sample("Empty", read(0)), sample("A", read(2))),
+    )
+    data = figure.to_plotly_json()["data"]
+
+    assert len(data) == 5
+    assert data[0]["line"]["color"] == "#445566"
+    assert len(binding.light.traces) == 5
+
+
+def test_empty_content_sections_remain_blank_rows(pair: ThemePair) -> None:
+    figure, _description, _binding = figures.build_content_curves(
+        pair,
+        (sample("Empty", read(0)), sample("A", read(2))),
+    )
+    first = figure.to_plotly_json()["data"][0]
+
+    assert list(first["y"]) == ["Empty", "A"]
+    assert list(first["z"][0]) == [None, None]
+
+
+def test_builders_reject_inputs_without_plot_data(pair: ThemePair) -> None:
+    with pytest.raises(ValueError, match="present sections"):
+        figures.build_filtering_result(pair, ())
+
+    with pytest.raises(ValueError, match="histogram bins"):
+        figures.build_insert_size(
+            pair,
+            (sample("Empty", FastpInsertSize(0, 0, ())),),
+        )
+
+    with pytest.raises(ValueError, match="supplied cycles"):
+        figures.build_quality_curves(pair, (sample("Empty", read(0)),))
+
+    with pytest.raises(ValueError, match="supplied cycles"):
+        figures.build_content_curves(pair, (sample("Empty", read(0)),))
