@@ -66,3 +66,109 @@ tabs:
           section: read1_after_filtering
           include_table: true
           caption: Read 1 base content after filtering.
+
+  - title: Multi-sample summary
+    components:
+      - id: bio.fastp_multi_overview
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          max_visible_rows: 2
+          copy_rows: all
+          caption: >
+            Synthetic presentation variants of one example report, not
+            independent biological samples. Summary metrics are illustrative.
+
+      - id: bio.fastp_multi_filtering_result
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          include_table: true
+          max_visible_rows: 2
+          copy_rows: visible
+          caption: >
+            Synthetic filtering outcomes. Variant A reports zero too-long
+            reads; variant B omits that optional count.
+
+      - id: bio.fastp_multi_duplication
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          max_visible_rows: 2
+          copy_rows: all
+          caption: >
+            Synthetic duplication rates. Variant C has no duplication section
+            and remains represented as unavailable.
+
+      - id: bio.fastp_multi_insert_size
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: all
+          caption: >
+            Synthetic shifted insert-size distributions. Variant C retains
+            metadata but supplies no histogram bins.
+
+      - id: bio.fastp_multi_adapter_cutting
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          max_visible_rows: 2
+          copy_rows: visible
+          caption: >
+            Adapter trimming metrics retained from the original example in
+            all three synthetic variants.
+
+  - title: Multi-sample before filtering
+    components:
+      - id: bio.fastp_multi_quality_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          section: read1_before_filtering
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: all
+          caption: >
+            Synthetic read 1 quality curves with different scores and supplied
+            cycle lengths. Missing tails are not padded.
+
+      - id: bio.fastp_multi_content_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          section: read1_before_filtering
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: visible
+          caption: >
+            Original read 1 base-content curves truncated to different lengths
+            for the synthetic presentation variants.
+
+  - title: Multi-sample after filtering
+    components:
+      - id: bio.fastp_multi_quality_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          section: read1_after_filtering
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: all
+          caption: >
+            Synthetic read 1 quality curves after filtering, with supplied
+            lengths of 251, 180, and 120 cycles.
+
+      - id: bio.fastp_multi_content_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          section: read1_after_filtering
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: visible
+          caption: >
+            Original after-filtering base-content curves truncated to
+            demonstrate different supplied cycle lengths.

@@ -155,7 +155,8 @@ docs-fastqc-multi-prepare = { cmd = "python docs/examples/fastqc/prepare_multi_p
 docs-preview-fastqc = { cmd = "workflow-coda build docs/examples/fastqc/verified-manifest.json docs/examples/fastqc/layout.yaml -o docs/source/_static/previews/fastqc.html", depends-on = ["docs-preview-dir", "docs-fastqc-multi-prepare"] }
 
 docs-fastp-verify = { cmd = "workflow-coda verify verified-manifest.json fastp.json --id fastp --type org.example.fastp --format bio.fastp --schema-version 1.0 --producer-name \"fastp example\" --producer-version 1.0", cwd = "docs/examples/fastp" }
-docs-preview-fastp = { cmd = "workflow-coda build docs/examples/fastp/verified-manifest.json docs/examples/fastp/layout.yaml -o docs/source/_static/previews/fastp.html", depends-on = ["docs-preview-dir", "docs-fastp-verify"] }
+docs-fastp-multi-prepare = { cmd = "python docs/examples/fastp/prepare_multi_preview.py", depends-on = ["docs-fastp-verify"] }
+docs-preview-fastp = { cmd = "workflow-coda build docs/examples/fastp/verified-manifest.json docs/examples/fastp/layout.yaml -o docs/source/_static/previews/fastp.html", depends-on = ["docs-preview-dir", "docs-fastp-multi-prepare"] }
 
 docs-quast-verify = { cmd = "python docs/examples/quast/prepare_preview.py" }
 docs-preview-quast = { cmd = "workflow-coda build docs/examples/quast/verified-manifest.json docs/examples/quast/layout.yaml -o docs/source/_static/previews/quast.html", depends-on = ["docs-preview-dir", "docs-quast-verify"] }
