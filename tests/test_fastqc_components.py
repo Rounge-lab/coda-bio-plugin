@@ -84,9 +84,8 @@ def test_registration() -> None:
     second = get_plugin()
     assert first is not second
 
-    fastqc = tuple(
-        item for item in first.components if item.id.startswith("bio.fastqc_")
-    )
+    single_ids = {item.id for item in FASTQC_COMPONENTS}
+    fastqc = tuple(item for item in first.components if item.id in single_ids)
     assert fastqc == FASTQC_COMPONENTS
     assert len(fastqc) == 11
     assert fastqc[0].id == "bio.fastqc_overview"

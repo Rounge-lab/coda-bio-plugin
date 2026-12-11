@@ -317,6 +317,9 @@ def render_per_sequence_quality_scores(
         "bio.fastqc_per_sequence_quality_scores",
         "Per sequence quality scores",
         build_per_sequence_quality_scores,
+        '<p class="coda-bio-fastqc__explanation">'
+        "Background bands are presentation guides and do not replace "
+        "FastQC’s reported status.</p>",
     )
 
 

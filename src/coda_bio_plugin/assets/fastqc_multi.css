@@ -1,0 +1,72 @@
+.coda-bio-fastqc-multi__cell {
+  position: relative;
+}
+
+.coda-bio-fastqc-multi__bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.coda-bio-fastqc-multi__value {
+  position: relative;
+}
+
+.coda-bio-fastqc-multi__additional {
+  margin-top: 0.75rem;
+}
+
+.coda-bio-fastqc-multi__additional > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.coda-bio-fastqc-multi__additional > summary:focus-visible {
+  outline: 2px solid var(--coda-primary);
+  outline-offset: 2px;
+}
+
+.coda-bio-fastqc-multi__bar {
+  background: var(--bio-multi-bar-light);
+}
+
+html[data-coda-theme="dark"] .coda-bio-fastqc-multi__bar {
+  background: var(--bio-multi-bar-dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-coda-theme]) .coda-bio-fastqc-multi__bar {
+    background: var(--bio-multi-bar-dark);
+  }
+}
+
+.coda-bio-fastqc-multi__status-background {
+  position: absolute;
+  inset: 0;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.coda-bio-fastqc-multi__status-icon {
+  display: inline-flex;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+
+.coda-bio-fastqc-multi__table {
+  margin: 0.75rem 0;
+}
+
+@media print {
+  .coda-bio-fastqc-multi__additional,
+  .coda-bio-fastqc-multi__additional > * {
+    display: block;
+    content-visibility: visible;
+  }
+
+  .coda-bio-fastqc-multi__bar,
+  .coda-bio-fastqc-multi__status-background {
+    print-color-adjust: exact;
+  }
+}

@@ -13,6 +13,7 @@ from workflow_coda.manifest import MANIFEST_SCHEMA_VERSION
 from workflow_coda.theme import DEFAULT_THEME, DEFAULT_THEME_PAIR
 
 from coda_bio_plugin.fastqc import figures
+from coda_bio_plugin.fastqc.components import FASTQC_COMPONENTS
 from coda_bio_plugin.fastqc.parser import FastqcModule, parse_fastqc
 from coda_bio_plugin.plugin import get_plugin
 
@@ -378,9 +379,8 @@ def test_cli_seam_all_components_and_repeated_chart(tmp_path: Path) -> None:
     }
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    ids = [
-        item.id for item in get_plugin().components if item.id.startswith("bio.fastqc_")
-    ]
+    single_ids = {item.id for item in FASTQC_COMPONENTS}
+    ids = [item.id for item in get_plugin().components if item.id in single_ids]
     placements = "".join(
         f"      - id: {id_}\n"
         "        parameters:\n"

@@ -206,6 +206,7 @@ def _bar(
     y_range: AxisRange | None = None,
     x_fixed: bool = False,
     y_fixed: bool = False,
+    quality_bands: bool = False,
 ) -> FigureResult:
     go = plotly(subject="FastQC")
     theme = pair.light
@@ -239,6 +240,23 @@ def _bar(
     if y_range is not None:
         figure.update_yaxes(range=list(y_range))
 
+    if quality_bands:
+        assert x_range is not None
+        low, high = x_range
+        for left, right, token in (
+            (low, 20, "danger"),
+            (20, 28, "warning"),
+            (28, high, "success"),
+        ):
+            figure.add_vrect(
+                x0=left,
+                x1=right,
+                fillcolor=theme.colors[token],
+                opacity=0.15,
+                line_width=0,
+                layer="below",
+            )
+
     description = _description(module, "Bar chart", subject)
     if count:
         description += f"; sum of reported counts: {math.fsum(y)}"
@@ -246,7 +264,11 @@ def _bar(
     return (
         figure,
         description,
-        _binding(pair, lambda mode: _bar_trace_updates(mode, module)),
+        _binding(
+            pair,
+            lambda mode: _bar_trace_updates(mode, module),
+            quality_bands=quality_bands,
+        ),
     )
 
 
@@ -263,6 +285,7 @@ def build_per_sequence_quality_scores(
         count=True,
         x_range=(0, max(40, max(_numbers(module, "Quality")))),
         y_fixed=True,
+        quality_bands=True,
     )
 
 
