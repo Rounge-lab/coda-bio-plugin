@@ -91,7 +91,7 @@ _RATE_METRICS: Final[frozenset[str]] = frozenset(
     }
 )
 _THRESHOLD: Final[re.Pattern[str]] = re.compile(
-    r"(# contigs|Total length) $>= [0-9]+ bp$"
+    r"(# contigs|Total length) [(]>= [0-9]+ bp[)]"
 )
 _CONTIGUITY: Final[re.Pattern[str]] = re.compile(r"(?:N|NG|NA|NGA|L|LG|LA|LGA)([0-9]+)")
 _UNALIGNED: Final[re.Pattern[str]] = re.compile(r"([0-9]+)\s*\+\s*([0-9]+)\s+part")
