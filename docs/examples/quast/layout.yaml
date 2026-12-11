@@ -1,0 +1,113 @@
+schema_version: "0.5.0"
+title: QUAST component preview
+theme:
+  light: crcbiome-light
+  dark: crcbiome-dark
+
+tabs:
+  - title: Assembly evaluation
+    components:
+      - type: card
+        title: Synthetic QUAST demonstration
+        children:
+          - id: bio.quast_assembly_statistics
+            parameters:
+              artifact: org.example.quast.report
+              caption: >-
+                All measurements in this preview are synthetic demonstration
+                values, not outputs from a biological QUAST run. Assembly
+                labels represent three illustrative inputs.
+
+          - id: bio.quast_contiguity
+            parameters:
+              artifact: org.example.quast.report
+              caption: >-
+                Numeric values, zero values, and unavailable values are
+                preserved. Summary metrics do not reconstruct complete curves.
+
+          - id: bio.quast_alignment
+            parameters:
+              artifact: org.example.quast.report
+
+          - id: bio.quast_misassemblies
+            parameters:
+              artifact: org.example.quast.report
+              caption: Main-report measurements.
+
+          - id: bio.quast_unaligned
+            parameters:
+              artifact: org.example.quast.report
+              caption: Compound unaligned counts retain their literal text.
+
+          - id: bio.quast_mismatches
+            parameters:
+              artifact: org.example.quast.report
+              caption: Main-report rates retain their reported units.
+
+  - title: Detailed reports
+    components:
+      - id: bio.quast_misassemblies
+        parameters:
+          artifact: org.example.quast.misassemblies
+          caption: >-
+            Independently verified synthetic detailed report. Indented metric
+            labels and breakdowns are preserved.
+
+      - id: bio.quast_mismatches
+        parameters:
+          artifact: org.example.quast.misassemblies
+          caption: >-
+            The detailed misassemblies report supplies absolute mismatch and
+            indel counts, size classes, and total indel length.
+
+      - id: bio.quast_unaligned
+        parameters:
+          artifact: org.example.quast.unaligned
+          caption: >-
+            Independently verified synthetic detailed report with separate
+            fully and partially unaligned measurements.
+
+  - title: Reference-free input
+    components:
+      - id: bio.quast_assembly_statistics
+        parameters:
+          artifact: org.example.quast.reference_free
+          caption: >-
+            Synthetic reference-free fixture. Reference-dependent metrics are
+            absent rather than filled with zero.
+
+      - id: bio.quast_contiguity
+        parameters:
+          artifact: org.example.quast.reference_free
+
+  - title: Reference heatmaps
+    components:
+      - id: bio.quast_reference_heatmap
+        parameters:
+          artifact: org.example.quast.summary.genome_fraction
+          metric: genome_fraction
+          caption: >-
+            Synthetic reference-by-assembly matrix. Percentage shading uses
+            a fixed 0–100 scale. These matrices are independent presentation
+            fixtures, not a reconstructed multi-reference analysis.
+
+      - id: bio.quast_reference_heatmap
+        parameters:
+          artifact: org.example.quast.summary.misassemblies
+          metric: misassemblies
+          caption: >-
+            Zero and unavailable values are distinct. Shading uses one scale
+            across the entire matrix.
+
+      - id: bio.quast_reference_heatmap
+        parameters:
+          artifact: org.example.quast.summary.mismatches_per_100_kbp
+          metric: mismatches_per_100_kbp
+
+      - id: bio.quast_reference_heatmap
+        parameters:
+          artifact: org.example.quast.summary.nga50
+          metric: nga50
+          caption: >-
+            Deliberately all-unavailable synthetic matrix demonstrating the
+            explicit no-numeric-values notice.

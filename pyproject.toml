@@ -157,7 +157,10 @@ docs-preview-fastqc = { cmd = "workflow-coda build docs/examples/fastqc/verified
 docs-fastp-verify = { cmd = "workflow-coda verify verified-manifest.json fastp.json --id fastp --type org.example.fastp --format bio.fastp --schema-version 1.0 --producer-name \"fastp example\" --producer-version 1.0", cwd = "docs/examples/fastp" }
 docs-preview-fastp = { cmd = "workflow-coda build docs/examples/fastp/verified-manifest.json docs/examples/fastp/layout.yaml -o docs/source/_static/previews/fastp.html", depends-on = ["docs-preview-dir", "docs-fastp-verify"] }
 
-docs-previews = { depends-on = ["docs-preview-fastqc", "docs-preview-fastp"] }
+docs-quast-verify = { cmd = "python docs/examples/quast/prepare_preview.py" }
+docs-preview-quast = { cmd = "workflow-coda build docs/examples/quast/verified-manifest.json docs/examples/quast/layout.yaml -o docs/source/_static/previews/quast.html", depends-on = ["docs-preview-dir", "docs-quast-verify"] }
+
+docs-previews = { depends-on = ["docs-preview-fastqc", "docs-preview-fastp", "docs-preview-quast"] }
 docs = { cmd = "sphinx-build -M html ./source ./build --fail-on-warning", cwd = "docs", depends-on = ["docs-previews"] }
 
 docs-clean-previews = "python -c \"from pathlib import Path; [p.unlink() for p in Path('docs/source/_static/previews').glob('*.html')]\""
