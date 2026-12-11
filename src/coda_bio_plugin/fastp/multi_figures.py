@@ -394,57 +394,67 @@ def build_content_curves(
     pair: ThemePair,
     groups: tuple[ReadGroup, ...],
 ) -> FigureResult:
-    """Show independent percentage heatmaps for each available read."""
-    supplied_groups = tuple(
-        (section_name, samples)
-        for section_name, samples in groups
-        if any(
-            sample.section is not None and sample.section.total_cycles
-            for sample in samples
-        )
-    )
-    if not supplied_groups:
+    """Compare samples and reads together in six percentage heatmaps."""
+    if not any(
+        sample.section is not None and sample.section.total_cycles
+        for _section_name, samples in groups
+        for sample in samples
+    ):
         raise ValueError("Multi-fastp content figures require supplied cycles")
 
+    # The renderer supplies every group in the same cohort order.
+    # Validate that assumption before interleaving read rows.
+    roster = tuple(sample.sample.address.binding.value for sample in groups[0][1])
+    if any(
+        tuple(sample.sample.address.binding.value for sample in samples) != roster
+        for _section_name, samples in groups
+    ):
+        raise ValueError(
+            "Multi-fastp content read groups must share the same sample roster"
+        )
+
+    # Interleave reads within each sample for direct comparison.
+    # Retain missing and zero-cycle sections as blank rows.
+    entries = tuple(
+        (section_name, samples[sample_index])
+        for sample_index in range(len(roster))
+        for section_name, samples in groups
+    )
+
+    def mate_label(section_name: str) -> str:
+        if section_name.startswith("read1_"):
+            return "R1"
+        if section_name.startswith("read2_"):
+            return "R2"
+        return _read_label(section_name)
+
+    labels = [
+        f"{_label(sample)} — {html.escape(mate_label(section_name))}"
+        for section_name, sample in entries
+    ]
     maximum_cycles = max(
         sample.section.total_cycles
-        for _section_name, samples in supplied_groups
-        for sample in samples
+        for _section_name, sample in entries
         if sample.section is not None and sample.section.total_cycles
     )
+
     go = plotly(subject="Multi-fastp")
     from plotly.subplots import make_subplots
 
-    panels = tuple(
-        (section_name, samples, index, name)
-        for section_name, samples in supplied_groups
-        for index, name in enumerate(CONTENT_NAMES)
-    )
-    count = len(panels)
-    panel_height = max(
-        220,
-        max(len(samples) for _name, samples in supplied_groups) * 24,
-    )
+    count = len(CONTENT_NAMES)
+    panel_height = max(220, len(entries) * 24)
     plot_height = count * panel_height + (count - 1) * 70
     figure: Any = make_subplots(
         rows=count,
         cols=1,
         vertical_spacing=70 / plot_height,
-        subplot_titles=tuple(
-            f"{_read_label(section_name)} — {name} content"
-            for section_name, _samples, _index, name in panels
-        ),
+        subplot_titles=tuple(f"{name} content" for name in CONTENT_NAMES),
     )
 
     cycles = list(range(1, maximum_cycles + 1))
-    trace_indices: list[int] = []
-    for panel, (section_name, samples, index, name) in enumerate(
-        panels,
-        start=1,
-    ):
-        labels = [_label(sample) for sample in samples]
+    for index, name in enumerate(CONTENT_NAMES):
         values: list[list[float | None]] = []
-        for sample in samples:
+        for _section_name, sample in entries:
             read = sample.section
             values.append(
                 [
@@ -469,14 +479,13 @@ def build_content_curves(
                 colorbar={"title": {"text": "Percent"}},
                 hoverongaps=False,
                 hovertemplate=(
-                    "Sample: %{y}<br>"
-                    f"Read section: {html.escape(_read_label(section_name))}<br>"
+                    "Sample / read: %{y}<br>"
                     f"Series: {name}<br>"
                     "Cycle: %{x}<br>"
                     "Percent: %{z}<extra></extra>"
                 ),
             ),
-            row=panel,
+            row=index + 1,
             col=1,
         )
         figure.update_yaxes(
@@ -484,17 +493,16 @@ def build_content_curves(
             categoryorder="array",
             categoryarray=labels,
             autorange="reversed",
-            row=panel,
+            row=index + 1,
             col=1,
         )
-        trace_indices.append(index)
 
     _finish_panels(
         figure,
         pair,
         count,
         x_title="Cycle",
-        y_title="Sample",
+        y_title="Sample / read",
     )
     figure.update_xaxes(type="linear")
     figure.update_layout(height=plot_height + 130)
@@ -508,7 +516,7 @@ def build_content_curves(
             }
         )
 
-    indices = tuple(trace_indices)
+    indices = tuple(range(count))
     binding = bind_theme(
         pair,
         lambda theme: _heatmap_updates(theme, indices),
@@ -521,8 +529,8 @@ def build_content_curves(
     return (
         figure,
         "Reported A, T, C, G, N, and GC fractions displayed as percentages "
-        "in separate sample-by-cycle heatmaps for each available read section. "
+        "in six heatmaps with adjacent read rows within each sample. "
         "All heatmaps use fixed 0–100 scales. GC overlaps C and G. "
-        "Missing sections and cycles remain blank.",
+        "Missing read sections and cycles remain blank.",
         binding,
     )

@@ -378,7 +378,8 @@ def _curve_renderer(*, content: bool) -> Renderer:
         explanation = (
             "Supplied fractions are displayed as percentages on fixed "
             "0–100 scales. GC overlaps C and G; panels are not stacked. "
-            "Available reads are shown separately. Missing cycles remain blank."
+            "R1 and R2 rows are adjacent within each sample in the same "
+            "heatmaps. Missing read sections and cycles remain blank."
             if content
             else (
                 "Panels show supplied mean quality"

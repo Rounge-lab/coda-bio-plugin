@@ -160,7 +160,11 @@ def test_content_has_six_fixed_percentage_panels(pair: ThemePair) -> None:
     for trace in data["data"]:
         assert trace["zmin"] == 0
         assert trace["zmax"] == 100
-        assert list(trace["y"]) == ["A", "Missing", "B"]
+        assert list(trace["y"]) == [
+            "A — R1",
+            "Missing — R1",
+            "B — R1",
+        ]
         assert list(trace["z"][0]) == [25.0, 25.0, None]
         assert list(trace["z"][1]) == [None, None, None]
         assert list(trace["z"][2]) == [25.0, 25.0, 25.0]
@@ -200,7 +204,7 @@ def test_empty_content_sections_remain_blank_rows(pair: ThemePair) -> None:
     )
     first = figure.to_plotly_json()["data"][0]
 
-    assert list(first["y"]) == ["Empty", "A"]
+    assert list(first["y"]) == ["Empty — R1", "A — R1"]
     assert list(first["z"][0]) == [None, None]
 
 
@@ -297,7 +301,7 @@ def test_quality_includes_both_reads_with_consistent_sample_colors(
         assert data["layout"][f"yaxis{index}"]["range"] == first_range
 
 
-def test_content_includes_both_reads_and_retains_missing_read_rows(
+def test_content_combines_reads_and_retains_missing_read_rows(
     pair: ThemePair,
 ) -> None:
     groups: tuple[figures.ReadGroup, ...] = (
@@ -313,23 +317,23 @@ def test_content_includes_both_reads_and_retains_missing_read_rows(
     figure, _description, binding = figures.build_content_curves(pair, groups)
     data = figure.to_plotly_json()
 
-    assert len(data["data"]) == 12
-    assert len(data["layout"]["annotations"]) == 12
+    assert len(data["data"]) == 6
+    assert len(data["layout"]["annotations"]) == 6
 
-    read2_first = data["data"][6]
-    assert list(read2_first["y"]) == ["A", "B"]
-    assert list(read2_first["z"][0]) == [None, None, None]
-    assert list(read2_first["z"][1]) == [25.0, 25.0, None]
+    for trace in data["data"]:
+        assert list(trace["y"]) == [
+            "A — R1",
+            "A — R2",
+            "B — R1",
+            "B — R2",
+        ]
+        assert list(trace["z"][0]) == [25.0, 25.0, 25.0]
+        assert list(trace["z"][1]) == [None, None, None]
+        assert list(trace["z"][2]) == [25.0, 25.0, None]
+        assert list(trace["z"][3]) == [25.0, 25.0, None]
+        assert trace["zmin"] == 0
+        assert trace["zmax"] == 100
+        assert trace["hoverongaps"] is False
 
-    for index in range(6):
-        read1_trace = data["data"][index]
-        read2_trace = data["data"][index + 6]
-        assert read1_trace["colorscale"] == read2_trace["colorscale"]
-        assert read2_trace["zmin"] == 0
-        assert read2_trace["zmax"] == 100
-        assert (
-            binding.dark.traces[index]["colorscale"]
-            == binding.dark.traces[index + 6]["colorscale"]
-        )
-
-    assert "yaxis12.linecolor" in binding.dark.layout
+    assert len(binding.dark.traces) == 6
+    assert "yaxis6.linecolor" in binding.dark.layout

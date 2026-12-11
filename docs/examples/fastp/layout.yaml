@@ -146,9 +146,9 @@ tabs:
           max_visible_rows: 10
           copy_rows: visible
           caption: >
-            Synthetic presentation variants of the original base-content
-            curves, truncated to different supplied lengths. R1 and R2 are
-            shown when available; variant C has no R2 section.
+            Synthetic base-content curves with adjacent R1 and R2 rows for
+            each sample in the same six heatmaps. Variant C has no R2 section;
+            its R2 rows remain blank. Missing curve tails are not zero-filled.
 
   - title: Multi-sample after filtering
     components:
@@ -173,8 +173,9 @@ tabs:
           max_visible_rows: 10
           copy_rows: visible
           caption: >
-            Synthetic after-filtering base-content curves for R1 and R2 when
-            available. Missing read sections and supplied-cycle tails remain
+            Synthetic after-filtering base-content curves. Each heatmap
+            compares both reads across all samples, with R1 and R2 rows
+            adjacent within each sample. Missing sections and cycles remain
             blank.
 
   - title: Multi-sample nucleotide quality
