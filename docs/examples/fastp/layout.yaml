@@ -66,3 +66,131 @@ tabs:
           section: read1_after_filtering
           include_table: true
           caption: Read 1 base content after filtering.
+
+  - title: Multi-sample summary
+    components:
+      - id: bio.fastp_multi_overview
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          max_visible_rows: 2
+          copy_rows: all
+          caption: >
+            Synthetic filtering outcomes. Variant A reports zero too-long
+            reads; variant B omits that optional count. Availability metadata
+            and complete counts are in the collapsed table below the plot.
+
+      - id: bio.fastp_multi_filtering_result
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          include_table: true
+          max_visible_rows: 2
+          copy_rows: visible
+          caption: >
+            Synthetic filtering outcomes. Variant A reports zero too-long
+            reads; variant B omits that optional count.
+
+      - id: bio.fastp_multi_duplication
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          max_visible_rows: 2
+          copy_rows: all
+          caption: >
+            Synthetic duplication rates. Variant C has no duplication section
+            and remains represented as unavailable.
+
+      - id: bio.fastp_multi_insert_size
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: all
+          caption: >
+            Synthetic shifted insert-size distributions. Variant C retains
+            metadata but supplies no histogram bins.
+
+      - id: bio.fastp_multi_adapter_cutting
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          max_visible_rows: 2
+          copy_rows: visible
+          caption: >
+            Adapter trimming metrics retained from the original example in
+            all three synthetic variants.
+
+  - title: Multi-sample before filtering
+    components:
+      - id: bio.fastp_multi_quality_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          stage: before_filtering
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: all
+          caption: >
+            Synthetic mean-quality curves for R1 and R2 when available.
+            Mean quality is the default; nucleotide-specific quality panels
+            are omitted. Variant C has no R2 section. Missing tails remain gaps.
+
+      - id: bio.fastp_multi_content_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          stage: before_filtering
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: visible
+          caption: >
+            Synthetic base-content curves with adjacent R1 and R2 rows for
+            each sample in the same six heatmaps. Variant C has no R2 section;
+            its R2 rows remain blank. Missing curve tails are not zero-filled.
+
+  - title: Multi-sample after filtering
+    components:
+      - id: bio.fastp_multi_quality_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          stage: after_filtering
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: all
+          caption: >
+            Synthetic after-filtering mean-quality curves for each available
+            read. Variant C has no R2 section. Missing cycles remain gaps.
+
+      - id: bio.fastp_multi_content_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          stage: after_filtering
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: visible
+          caption: >
+            Synthetic after-filtering base-content curves. Each heatmap
+            compares both reads across all samples, with R1 and R2 rows
+            adjacent within each sample. Missing sections and cycles remain
+            blank.
+
+  - title: Multi-sample nucleotide quality
+    components:
+      - id: bio.fastp_multi_quality_curves
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          stage: after_filtering
+          include_per_base: true
+          include_table: true
+          max_visible_rows: 10
+          copy_rows: all
+          caption: >
+            Optional nucleotide-specific quality panels enabled alongside
+            mean quality. Each available read has separate mean, A, T, C,
+            and G panels. These are synthetic presentation fixtures, not
+            independent biological samples.

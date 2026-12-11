@@ -1,0 +1,27 @@
+.coda-bio-fastp-multi__cell {
+    position: relative;
+    isolation: isolate;
+}
+
+.coda-bio-fastp-multi__bar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--fastp-multi-light);
+    opacity: 0.18;
+}
+
+.coda-bio-fastp-multi__value {
+    position: relative;
+}
+
+[data-theme="dark"] .coda-bio-fastp-multi__bar {
+    background: var(--fastp-multi-dark);
+}
+
+@media print {
+    .coda-bio-fastp-multi__bar {
+        display: none;
+    }
+}

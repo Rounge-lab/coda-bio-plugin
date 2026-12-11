@@ -21,3 +21,5 @@ docs/examples/*/*verified-manifest.json
 /docs/examples/quast/reference_free_report.tsv
 /docs/examples/quast/summary_*.tsv
 /docs/examples/quast/verified-manifest.json
+# Generated Fastp demo artifacts
+docs/examples/fastp/fastp-variant-*

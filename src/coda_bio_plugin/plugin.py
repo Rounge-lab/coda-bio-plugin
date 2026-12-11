@@ -4,6 +4,7 @@ from workflow_coda.components import PluginMetadata
 from workflow_coda.plugins import ReportPlugin
 
 from .fastp.components import FASTP_COMPONENTS
+from .fastp.multi_components import FASTP_MULTI_COMPONENTS
 from .fastp.verifier import FASTP_VERIFIER
 from .fastqc.components import FASTQC_COMPONENTS
 from .fastqc.multi_components import FASTQC_MULTI_COMPONENTS
@@ -31,6 +32,7 @@ def get_plugin() -> ReportPlugin:
             FASTQC_COMPONENTS
             + FASTP_COMPONENTS
             + FASTQC_MULTI_COMPONENTS
+            + FASTP_MULTI_COMPONENTS
             + QUAST_COMPONENTS
         ),
         artifact_verifiers=(
