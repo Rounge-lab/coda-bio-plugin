@@ -8,6 +8,8 @@ from .fastp.verifier import FASTP_VERIFIER
 from .fastqc.components import FASTQC_COMPONENTS
 from .fastqc.multi_components import FASTQC_MULTI_COMPONENTS
 from .fastqc.verifier import FASTQC_VERIFIER
+from .quast.components import QUAST_COMPONENTS
+from .quast.verifier import QUAST_VERIFIERS
 
 SUPPORTED_MANIFEST_SCHEMA_VERSIONS = {"0.5.0"}
 
@@ -25,6 +27,15 @@ def get_plugin() -> ReportPlugin:
             ),
             supported_schema_versions=frozenset(SUPPORTED_MANIFEST_SCHEMA_VERSIONS),
         ),
-        components=FASTQC_COMPONENTS + FASTP_COMPONENTS + FASTQC_MULTI_COMPONENTS,
-        artifact_verifiers=(FASTQC_VERIFIER, FASTP_VERIFIER),
+        components=(
+            FASTQC_COMPONENTS
+            + FASTP_COMPONENTS
+            + FASTQC_MULTI_COMPONENTS
+            + QUAST_COMPONENTS
+        ),
+        artifact_verifiers=(
+            FASTQC_VERIFIER,
+            FASTP_VERIFIER,
+            *QUAST_VERIFIERS,
+        ),
     )

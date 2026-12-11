@@ -1,0 +1,38 @@
+.coda-bio-quast__cell {
+    position: relative;
+    isolation: isolate;
+}
+
+.coda-bio-quast__value {
+    position: relative;
+    z-index: 1;
+}
+
+.coda-bio-quast__bar,
+.coda-bio-quast__heat {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--quast-cell-light);
+}
+
+.coda-bio-quast__bar {
+    opacity: 0.2;
+}
+
+.coda-bio-quast__heat {
+    width: 100%;
+}
+
+html[data-theme="dark"] .coda-bio-quast__bar,
+html[data-theme="dark"] .coda-bio-quast__heat {
+    background: var(--quast-cell-dark);
+}
+
+@media print {
+    .coda-bio-quast__bar,
+    .coda-bio-quast__heat {
+        display: none;
+    }
+}
