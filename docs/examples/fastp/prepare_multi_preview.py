@@ -28,13 +28,17 @@ def prepare_variant(
     report["command"] = "Synthetic documentation preview; not a fastp execution."
     report["duplication"]["rate"] = (0.02, 0.12, 0.25)[index]
 
-    # Retain different supplied curve lengths without padding missing tails.
+    # Truncate supplied curves without inventing cycles beyond the source.
     for section in READ_SECTIONS:
-        read = report[section]
-        read["total_cycles"] = cycles
+        read = report.get(section)
+        if read is None:
+            continue
+
+        supplied_cycles = min(cycles, read["total_cycles"])
+        read["total_cycles"] = supplied_cycles
         for curves in ("quality_curves", "content_curves"):
             for name, values in read[curves].items():
-                read[curves][name] = values[:cycles]
+                read[curves][name] = values[:supplied_cycles]
 
         for name, values in read["quality_curves"].items():
             read["quality_curves"][name] = [
@@ -53,13 +57,17 @@ def prepare_variant(
     report["insert_size"]["histogram"] = [0] * shift + histogram
     report["insert_size"]["peak"] += shift
 
-    if index == 1:
-        # Omitted differs from the explicitly reported zero in variant A.
+    if index == 0:
+        # Explicit zero contrasts with variant B's omitted optional outcome.
+        report["filtering_result"]["too_long_reads"] = 0
+    elif index == 1:
         report["filtering_result"].pop("too_long_reads", None)
     elif index == 2:
-        # Demonstrate a missing optional section and an empty histogram.
+        # Missing optional metadata, empty histogram, and absent R2 sections.
         report.pop("duplication", None)
         report["insert_size"]["histogram"] = []
+        report.pop("read2_before_filtering", None)
+        report.pop("read2_after_filtering", None)
 
     return report
 
