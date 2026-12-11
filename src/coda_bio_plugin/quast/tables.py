@@ -7,9 +7,11 @@ from dataclasses import dataclass
 from workflow_coda.context import RenderContext
 from workflow_coda.core.table import _controls_bar, _sort_icons_html
 
+from ..shared.rendering import TablePolicy
 from .parser import QuastCell, QuastReport, QuastRow, metric_kind
 
 RowSelector = Callable[[str], bool]
+_DEFAULT_TABLE_POLICY = TablePolicy()
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +83,7 @@ def decorated_table_html(
     rows: tuple[tuple[QuastCell, ...], ...],
     *,
     heatmap: bool = False,
+    policy: TablePolicy = _DEFAULT_TABLE_POLICY,
 ) -> str:
     """Preserve complete plain-text data beneath optional decoration."""
     if any(len(row) != len(columns) for row in rows):
@@ -125,8 +128,14 @@ def decorated_table_html(
         + "</tr>"
         for row in rows
     )
+    limit_attribute = (
+        f' data-max-visible-rows="{policy.max_visible_rows}"'
+        if policy.max_visible_rows is not None
+        else ""
+    )
     return (
-        '<div class="coda-table coda-bio-quast__table" data-copy-rows="all" '
+        '<div class="coda-table coda-bio-quast__table" '
+        f'data-copy-rows="{policy.copy_rows}"{limit_attribute} '
         f'style="{_palette_style(context, len(columns))}">'
         f"{_controls_bar(context)}"
         '<div class="coda-table__viewport"><table><thead><tr>'
@@ -139,6 +148,8 @@ def report_table_html(
     context: RenderContext,
     report: QuastReport,
     rows: tuple[QuastRow, ...],
+    *,
+    policy: TablePolicy = _DEFAULT_TABLE_POLICY,
 ) -> str:
     """Transpose metrics and use per-column magnitude scales."""
     columns = (
@@ -158,10 +169,15 @@ def report_table_html(
         )
         for index, assembly in enumerate(report.assemblies)
     )
-    return decorated_table_html(context, columns, body)
+    return decorated_table_html(context, columns, body, policy=policy)
 
 
-def summary_table_html(context: RenderContext, report: QuastReport) -> str:
+def summary_table_html(
+    context: RenderContext,
+    report: QuastReport,
+    *,
+    policy: TablePolicy = _DEFAULT_TABLE_POLICY,
+) -> str:
     """Render references by assemblies using one scale across the matrix."""
     maximum: int | float = (
         100
@@ -182,4 +198,10 @@ def summary_table_html(context: RenderContext, report: QuastReport) -> str:
         *(Column(assembly, maximum=maximum) for assembly in report.assemblies),
     )
     rows = tuple((QuastCell(row.label, None), *row.cells) for row in report.rows)
-    return decorated_table_html(context, columns, rows, heatmap=True)
+    return decorated_table_html(
+        context,
+        columns,
+        rows,
+        heatmap=True,
+        policy=policy,
+    )

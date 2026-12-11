@@ -186,6 +186,15 @@ Report parameters
      - String containing visible text
      - None
      - Optional escaped explanatory text.
+   * - ``max_visible_rows``
+     - Strictly positive integer
+     - Unrestricted
+     - Maximum visible body rows in the enhanced table viewport.
+       Booleans are rejected.
+   * - ``copy_rows``
+     - ``all`` or ``visible``
+     - ``all``
+     - Copy all matching rows, or only matching rows visible in the viewport.
 
 Unknown parameters are rejected before artifact access.
 

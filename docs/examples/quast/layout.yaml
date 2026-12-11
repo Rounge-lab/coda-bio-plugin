@@ -12,6 +12,8 @@ tabs:
         children:
           - id: bio.quast_assembly_statistics
             parameters:
+              max_visible_rows: 2
+              copy_rows: visible
               artifact: org.example.quast.report
               caption: >-
                 All measurements in this preview are synthetic demonstration

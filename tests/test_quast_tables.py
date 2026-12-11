@@ -8,6 +8,7 @@ from workflow_coda.context import RenderContext
 
 from coda_bio_plugin.quast import tables
 from coda_bio_plugin.quast.parser import parse_quast
+from coda_bio_plugin.shared.rendering import TablePolicy
 
 
 @pytest.fixture
@@ -132,3 +133,36 @@ def test_row_width_mismatch_is_rejected(context: RenderContext) -> None:
             (tables.Column("Assembly"),),
             ((),),
         )
+
+
+def test_default_table_policy(context: RenderContext) -> None:
+    report = parse_quast("Assembly\tA\n# contigs\t10\n")
+    markup = tables.report_table_html(context, report, report.rows)
+    assert 'data-copy-rows="all"' in markup
+    assert "data-max-visible-rows" not in markup
+
+
+@pytest.mark.parametrize("summary", [False, True])
+def test_table_policy_preserves_complete_data(
+    context: RenderContext,
+    summary: bool,
+) -> None:
+    policy = TablePolicy(max_visible_rows=1, copy_rows="visible")
+    if summary:
+        report = parse_quast(
+            "Assemblies\tA\nReference alpha\t1\nReference beta\t2\n",
+            format="bio.quast_summary",
+            metric="misassemblies",
+        )
+        markup = tables.summary_table_html(context, report, policy=policy)
+        assert "Reference alpha" in markup
+        assert "Reference beta" in markup
+    else:
+        report = parse_quast("Assembly\tA\tB\n# contigs\t1\t2\n")
+        markup = tables.report_table_html(context, report, report.rows, policy=policy)
+        assert ">A</span>" in markup
+        assert ">B</span>" in markup
+
+    assert 'data-max-visible-rows="1"' in markup
+    assert 'data-copy-rows="visible"' in markup
+    assert markup.count("<tr>") == 3

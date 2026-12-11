@@ -8,7 +8,11 @@ from workflow_coda.components import (
 from workflow_coda.context import RenderContext
 from workflow_coda.errors import ArtifactReadError, ArtifactUnavailableError
 
-from ..shared.rendering import caption_html, parse_parameters
+from ..shared.rendering import (
+    caption_html,
+    parse_parameters,
+    parse_table_policy,
+)
 from .parser import (
     SUMMARY_FORMAT,
     SUMMARY_METRICS,
@@ -61,7 +65,13 @@ def render_report_table(
     explanation: str,
 ) -> RenderedComponent:
     """Render available selected metrics without inventing missing values."""
-    spec = parse_parameters(component_id, parameters, supports_table=False)
+    spec = parse_parameters(
+        component_id,
+        parameters,
+        supports_table=False,
+        extra_parameters=frozenset({"max_visible_rows", "copy_rows"}),
+    )
+    policy = parse_table_policy(component_id, parameters)
     try:
         report = read_report(
             context,
@@ -80,7 +90,7 @@ def render_report_table(
         )
 
     # A reported row containing only '-' remains valid, visible data.
-    table = report_table_html(context, report, rows)
+    table = report_table_html(context, report, rows, policy=policy)
     empty = (
         '<p class="coda-bio__empty">'
         "No numeric values were reported for the selected metrics."
@@ -110,8 +120,9 @@ def render_reference_heatmap(
         component_id,
         parameters,
         supports_table=False,
-        extra_parameters=frozenset({"metric"}),
+        extra_parameters=frozenset({"metric", "max_visible_rows", "copy_rows"}),
     )
+    policy = parse_table_policy(component_id, parameters)
     metric = parameters.get("metric")
     if not isinstance(metric, str) or metric not in SUMMARY_METRICS:
         raise ValueError(
@@ -165,7 +176,7 @@ def render_reference_heatmap(
     return RenderedComponent.from_html(
         '<div class="coda-bio-quast">'
         f"<p>{labels[metric]}</p>"
-        f"{summary_table_html(context, report)}{empty}"
+        f"{summary_table_html(context, report, policy=policy)}{empty}"
         f'<p class="coda-bio__explanation">{scale} '
         "Shading shows magnitude, not a quality judgment. A dash means "
         "unavailable, not zero. Reference labels and assembly membership "

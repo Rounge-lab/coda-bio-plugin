@@ -14,6 +14,7 @@ from coda_bio_plugin.plugin import get_plugin
 from coda_bio_plugin.quast import rendering
 from coda_bio_plugin.quast.components import QUAST_COMPONENTS
 from coda_bio_plugin.quast.parser import QuastParseError
+from coda_bio_plugin.shared.rendering import TablePolicy
 
 EXPECTED_IDS = {
     "bio.quast_assembly_statistics",
@@ -147,7 +148,11 @@ def test_all_unavailable_report_renders_notice_and_caption(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     context, _store = make_context("Assembly\tA\nNGA50\t-\n")
-    monkeypatch.setattr(rendering, "report_table_html", lambda *args: "<table></table>")
+    monkeypatch.setattr(
+        rendering,
+        "report_table_html",
+        lambda *args, **kwargs: "<table></table>",
+    )
     result = rendering.render_report_table(
         context,
         {"artifact": "org.example.quast", "caption": "<demo & caption>"},
@@ -188,7 +193,9 @@ def test_all_unavailable_heatmap_renders_without_plotting(
         "bio.quast_summary",
     )
     monkeypatch.setattr(
-        rendering, "summary_table_html", lambda *args: "<table></table>"
+        rendering,
+        "summary_table_html",
+        lambda *args, **kwargs: "<table></table>",
     )
     result = rendering.render_reference_heatmap(
         context,
@@ -223,3 +230,86 @@ def test_heatmap_malformed_data_preserves_cause() -> None:
             {"artifact": "org.example.summary", "metric": "genome_fraction"},
         )
     assert isinstance(exc.value.__cause__, QuastParseError)
+
+
+@pytest.mark.parametrize("component", QUAST_COMPONENTS, ids=lambda item: item.id)
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("max_visible_rows", None),
+        ("max_visible_rows", True),
+        ("max_visible_rows", False),
+        ("max_visible_rows", 0),
+        ("max_visible_rows", -1),
+        ("max_visible_rows", 1.5),
+        ("max_visible_rows", "12"),
+        ("copy_rows", None),
+        ("copy_rows", True),
+        ("copy_rows", "ALL"),
+        ("copy_rows", "invalid"),
+        ("copy_rows", []),
+    ],
+)
+def test_invalid_table_policy_precedes_store_access(
+    component: ReportComponent,
+    name: str,
+    value: JsonValue,
+) -> None:
+    context, store = make_context()
+    parameters: dict[str, JsonValue] = {
+        "artifact": "org.example.quast",
+        "metric": "nga50",
+        name: value,
+    }
+    if component.id != "bio.quast_reference_heatmap":
+        del parameters["metric"]
+
+    with pytest.raises(ValueError, match=name):
+        component.render(context, placement(), parameters)
+    store.require.assert_not_called()
+
+
+@pytest.mark.parametrize("component", QUAST_COMPONENTS, ids=lambda item: item.id)
+def test_table_policy_reaches_builder(
+    component: ReportComponent,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    summary = component.id == "bio.quast_reference_heatmap"
+    context, _store = make_context(
+        (
+            "Assemblies\tA\nReference\t-\n"
+            if summary
+            else (
+                "Assembly\tA\n"
+                "# contigs\t10\n"
+                "N50\t100\n"
+                "Genome fraction (%)\t50\n"
+                "# misassemblies\t1\n"
+                "# unaligned contigs\t1 + 2 part\n"
+                "# mismatches per 100 kbp\t10\n"
+            )
+        ),
+        "bio.quast_summary" if summary else "bio.quast_report",
+    )
+    builder = Mock(return_value="<table></table>")
+    monkeypatch.setattr(
+        rendering,
+        "summary_table_html" if summary else "report_table_html",
+        builder,
+    )
+    parameters: dict[str, JsonValue] = {
+        "artifact": "org.example.quast",
+        "max_visible_rows": 2,
+        "copy_rows": "visible",
+    }
+    if summary:
+        parameters["metric"] = "nga50"
+
+    result = component.render(context, placement(), parameters)
+
+    assert result.html is not None
+    builder.assert_called_once()
+    assert builder.call_args.kwargs["policy"] == TablePolicy(
+        max_visible_rows=2,
+        copy_rows="visible",
+    )
