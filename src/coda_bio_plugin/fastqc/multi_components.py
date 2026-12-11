@@ -359,7 +359,8 @@ _CHART_DEFINITIONS: Final[tuple[tuple[str, str, str, MultiFigureBuilder, str], .
         "Per sequence quality scores",
         "Reported sequence quality counts across selected samples.",
         multi_figures.build_per_sequence_quality_scores,
-        "Counts are reported values and are not normalized across samples.",
+        "Counts are reported values and are not normalized across samples. "
+        "Background bands are presentation guides, not QC decisions.",
     ),
     (
         "per_base_sequence_content",

@@ -244,7 +244,24 @@ def _line(
             for sample in samples
             if sample.module is not None
         )
-        figure.update_xaxes(range=[0, max(40, maximum)])
+        high = max(40, maximum)
+        figure.update_xaxes(range=[0, high])
+
+        for left, right, token in (
+            (0, 20, "danger"),
+            (20, 28, "warning"),
+            (28, high, "success"),
+        ):
+            figure.add_vrect(
+                x0=left,
+                x1=right,
+                fillcolor=pair.light.colors[token],
+                opacity=0.15,
+                line_width=0,
+                layer="below",
+            )
+
+        extra_layout = _quality_guides
 
     return (
         figure,
