@@ -8,3 +8,4 @@ Guides for building workflow-coda reports with bioinformatics components.
 
    content/fastp-how-to
    content/fastqc-how-to
+   content/quast-how-to

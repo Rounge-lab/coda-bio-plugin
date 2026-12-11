@@ -13,3 +13,11 @@ docs/examples/build/
 docs/examples/*/*verified-manifest.json
 *report.html
 /docs/source/_static/previews/
+
+# Generated QUAST demo artifacts
+/docs/examples/quast/report.tsv
+/docs/examples/quast/misassemblies_report.tsv
+/docs/examples/quast/unaligned_report.tsv
+/docs/examples/quast/reference_free_report.tsv
+/docs/examples/quast/summary_*.tsv
+/docs/examples/quast/verified-manifest.json

@@ -9,3 +9,4 @@ coda-bio-plugin.
 
    content/fastp
    content/fastqc
+   content/quast

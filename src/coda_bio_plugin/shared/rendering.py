@@ -2,7 +2,7 @@
 
 import html
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from workflow_coda.components import ComponentParameters, reject_unknown_parameters
 from workflow_coda.context import RenderContext
@@ -10,6 +10,42 @@ from workflow_coda.text import has_visible_text
 
 _PARAMETERS: Final[frozenset[str]] = frozenset({"artifact", "caption"})
 _TABLE_PARAMETERS: Final[frozenset[str]] = _PARAMETERS | {"include_table"}
+
+
+@dataclass(frozen=True, slots=True)
+class TablePolicy:
+    """Core table viewport and copy policies."""
+
+    max_visible_rows: int | None = None
+    copy_rows: Literal["all", "visible"] = "all"
+
+
+def parse_table_policy(
+    component_id: str,
+    parameters: ComponentParameters,
+) -> TablePolicy:
+    """Validate table policies before artifact access."""
+    maximum = parameters.get("max_visible_rows")
+    if "max_visible_rows" in parameters and (
+        isinstance(maximum, bool) or not isinstance(maximum, int) or maximum <= 0
+    ):
+        raise ValueError(
+            f"{component_id}: parameter 'max_visible_rows' must be a "
+            f"strictly positive integer, got {maximum!r}"
+        )
+
+    copy_rows = parameters.get("copy_rows", "all")
+    if copy_rows not in ("all", "visible"):
+        raise ValueError(
+            f"{component_id}: parameter 'copy_rows' must be "
+            f"'all' or 'visible', got {copy_rows!r}"
+        )
+
+    assert maximum is None or isinstance(maximum, int)
+    return TablePolicy(
+        max_visible_rows=maximum,
+        copy_rows="visible" if copy_rows == "visible" else "all",
+    )
 
 
 @dataclass(frozen=True, slots=True)
