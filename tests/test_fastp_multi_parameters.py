@@ -97,16 +97,19 @@ def test_invalid_read_section(section: JsonValue) -> None:
     store.require.assert_not_called()
 
 
-def test_missing_read_section() -> None:
+def test_missing_read_selection_defaults_to_before_filtering() -> None:
     context, store = make_context()
-    with pytest.raises(ValueError, match="section"):
-        parse_multi_parameters(
-            context,
-            "bio.fastp_multi_content_curves",
-            parameters(),
-            supports_table=True,
-            requires_section=True,
-        )
+    spec = parse_multi_parameters(
+        context,
+        "bio.fastp_multi_content_curves",
+        parameters(),
+        supports_table=True,
+        requires_section=True,
+    )
+
+    assert spec.section is None
+    assert spec.stage == "before_filtering"
+    assert not spec.include_per_base
     store.require.assert_not_called()
 
 
@@ -178,4 +181,66 @@ def test_duplicate_expanded_addresses() -> None:
             values,
             supports_table=False,
         )
+    store.require.assert_not_called()
+
+
+@pytest.mark.parametrize("stage", [None, "", "before", True, 1])
+def test_invalid_stage(stage: JsonValue) -> None:
+    context, store = make_context()
+    values = parameters()
+    values["stage"] = stage
+
+    with pytest.raises(ValueError, match="stage"):
+        parse_multi_parameters(
+            context,
+            "bio.fastp_multi_quality_curves",
+            values,
+            supports_table=True,
+            requires_section=True,
+            supports_per_base=True,
+        )
+
+    store.require.assert_not_called()
+
+
+@pytest.mark.parametrize("stage", ["before_filtering", "after_filtering"])
+def test_stage_selection(stage: str) -> None:
+    context, store = make_context()
+    values = parameters()
+    values["stage"] = stage
+
+    spec = parse_multi_parameters(
+        context,
+        "bio.fastp_multi_quality_curves",
+        values,
+        supports_table=True,
+        requires_section=True,
+        supports_per_base=True,
+    )
+
+    assert spec.section is None
+    assert spec.stage == stage
+    assert not spec.include_per_base
+    store.require.assert_not_called()
+
+
+def test_section_and_stage_are_mutually_exclusive() -> None:
+    context, store = make_context()
+    values = parameters()
+    values.update(
+        {
+            "section": "read1_after_filtering",
+            "stage": "after_filtering",
+        }
+    )
+
+    with pytest.raises(ValueError, match="either 'section' or 'stage'"):
+        parse_multi_parameters(
+            context,
+            "bio.fastp_multi_quality_curves",
+            values,
+            supports_table=True,
+            requires_section=True,
+        )
+
     store.require.assert_not_called()

@@ -119,12 +119,21 @@ def test_insert_size_preserves_zeros_and_missing_tails(pair: ThemePair) -> None:
 def test_quality_has_five_panels_and_shared_range(pair: ThemePair) -> None:
     figure, _description, binding = figures.build_quality_curves(
         pair,
-        (sample("A", read(2)), sample("B", read(3))),
+        (
+            (
+                "read1_before_filtering",
+                (sample("A", read(2)), sample("B", read(3))),
+            ),
+        ),
+        include_per_base=True,
     )
     data = figure.to_plotly_json()
 
     assert len(data["data"]) == 10
-    assert data["layout"]["annotations"][0]["text"] == "Mean quality"
+    assert (
+        data["layout"]["annotations"][0]["text"]
+        == "Read1 before filtering — Mean quality"
+    )
     assert list(data["data"][0]["y"]) == [30.0, 31.0, None]
     assert sum(trace["showlegend"] for trace in data["data"]) == 2
     assert len(binding.dark.traces) == 10
@@ -141,7 +150,10 @@ def test_content_has_six_fixed_percentage_panels(pair: ThemePair) -> None:
         sample("Missing", None),
         sample("B", read(3)),
     )
-    figure, _description, binding = figures.build_content_curves(pair, samples)
+    figure, _description, binding = figures.build_content_curves(
+        pair,
+        (("read1_before_filtering", samples),),
+    )
     data = figure.to_plotly_json()
 
     assert len(data["data"]) == 6
@@ -161,7 +173,13 @@ def test_content_has_six_fixed_percentage_panels(pair: ThemePair) -> None:
 def test_empty_sections_do_not_create_quality_traces(pair: ThemePair) -> None:
     figure, _description, binding = figures.build_quality_curves(
         pair,
-        (sample("Empty", read(0)), sample("A", read(2))),
+        (
+            (
+                "read1_before_filtering",
+                (sample("Empty", read(0)), sample("A", read(2))),
+            ),
+        ),
+        include_per_base=True,
     )
     data = figure.to_plotly_json()["data"]
 
@@ -173,7 +191,12 @@ def test_empty_sections_do_not_create_quality_traces(pair: ThemePair) -> None:
 def test_empty_content_sections_remain_blank_rows(pair: ThemePair) -> None:
     figure, _description, _binding = figures.build_content_curves(
         pair,
-        (sample("Empty", read(0)), sample("A", read(2))),
+        (
+            (
+                "read1_before_filtering",
+                (sample("Empty", read(0)), sample("A", read(2))),
+            ),
+        ),
     )
     first = figure.to_plotly_json()["data"][0]
 
@@ -192,7 +215,121 @@ def test_builders_reject_inputs_without_plot_data(pair: ThemePair) -> None:
         )
 
     with pytest.raises(ValueError, match="supplied cycles"):
-        figures.build_quality_curves(pair, (sample("Empty", read(0)),))
+        figures.build_quality_curves(
+            pair,
+            (("read1_before_filtering", (sample("Empty", read(0)),)),),
+        )
 
     with pytest.raises(ValueError, match="supplied cycles"):
-        figures.build_content_curves(pair, (sample("Empty", read(0)),))
+        figures.build_content_curves(
+            pair,
+            (("read1_before_filtering", (sample("Empty", read(0)),)),),
+        )
+
+
+def test_quality_defaults_to_mean_only(pair: ThemePair) -> None:
+    figure, description, binding = figures.build_quality_curves(
+        pair,
+        (
+            (
+                "read1_before_filtering",
+                (sample("A", read(2)), sample("B", read(3))),
+            ),
+        ),
+    )
+    data = figure.to_plotly_json()
+
+    assert len(data["data"]) == 2
+    assert len(data["layout"]["annotations"]) == 1
+    assert (
+        data["layout"]["annotations"][0]["text"]
+        == "Read1 before filtering — Mean quality"
+    )
+    assert list(data["data"][0]["y"]) == [30.0, 31.0, None]
+    assert len(binding.dark.traces) == 2
+    assert "Only mean quality is displayed" in description
+
+
+@pytest.mark.parametrize(
+    ("include_per_base", "panel_count"),
+    ((False, 2), (True, 10)),
+)
+def test_quality_includes_both_reads_with_consistent_sample_colors(
+    pair: ThemePair,
+    include_per_base: bool,
+    panel_count: int,
+) -> None:
+    groups: tuple[figures.ReadGroup, ...] = (
+        (
+            "read1_after_filtering",
+            (sample("A", read(3)), sample("B", read(2))),
+        ),
+        (
+            "read2_after_filtering",
+            (sample("A", None), sample("B", read(2))),
+        ),
+    )
+    figure, _description, binding = figures.build_quality_curves(
+        pair,
+        groups,
+        include_per_base=include_per_base,
+    )
+    data = figure.to_plotly_json()
+
+    panels_per_read = 5 if include_per_base else 1
+    read2_trace_index = panels_per_read * 2
+
+    assert len(data["layout"]["annotations"]) == panel_count
+    assert len(data["data"]) == panels_per_read * 3
+    assert sum(trace["showlegend"] for trace in data["data"]) == 2
+
+    read2_trace = data["data"][read2_trace_index]
+    assert read2_trace["name"] == "B"
+    assert read2_trace["line"]["color"] == "#445566"
+    assert read2_trace["legendgroup"] == "sample-1"
+    assert read2_trace["showlegend"] is False
+    assert list(read2_trace["y"]) == [30.0, 31.0, None]
+    assert read2_trace["connectgaps"] is False
+    assert binding.dark.traces[read2_trace_index]["line.color"] == "#ddeeff"
+
+    first_range = data["layout"]["yaxis"]["range"]
+    for index in range(2, panel_count + 1):
+        assert data["layout"][f"yaxis{index}"]["range"] == first_range
+
+
+def test_content_includes_both_reads_and_retains_missing_read_rows(
+    pair: ThemePair,
+) -> None:
+    groups: tuple[figures.ReadGroup, ...] = (
+        (
+            "read1_before_filtering",
+            (sample("A", read(3)), sample("B", read(2))),
+        ),
+        (
+            "read2_before_filtering",
+            (sample("A", None), sample("B", read(2))),
+        ),
+    )
+    figure, _description, binding = figures.build_content_curves(pair, groups)
+    data = figure.to_plotly_json()
+
+    assert len(data["data"]) == 12
+    assert len(data["layout"]["annotations"]) == 12
+
+    read2_first = data["data"][6]
+    assert list(read2_first["y"]) == ["A", "B"]
+    assert list(read2_first["z"][0]) == [None, None, None]
+    assert list(read2_first["z"][1]) == [25.0, 25.0, None]
+
+    for index in range(6):
+        read1_trace = data["data"][index]
+        read2_trace = data["data"][index + 6]
+        assert read1_trace["colorscale"] == read2_trace["colorscale"]
+        assert read2_trace["zmin"] == 0
+        assert read2_trace["zmax"] == 100
+        assert (
+            binding.dark.traces[index]["colorscale"]
+            == binding.dark.traces[index + 6]["colorscale"]
+        )
+
+    assert "yaxis12.linecolor" in binding.dark.layout

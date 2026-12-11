@@ -32,6 +32,16 @@ _FILTERING_NAMES = (
 )
 
 
+type ReadGroup = tuple[
+    str,
+    tuple[SampleSection[FastpRead], ...],
+]
+
+
+def _read_label(section_name: str) -> str:
+    return section_name.replace("_", " ").capitalize()
+
+
 def _label[T](sample: SampleSection[T]) -> str:
     return html.escape(sample.sample.address.binding.value)
 
@@ -227,45 +237,68 @@ def build_insert_size(
 
 def build_quality_curves(
     pair: ThemePair,
-    samples: tuple[SampleSection[FastpRead], ...],
+    groups: tuple[ReadGroup, ...],
+    *,
+    include_per_base: bool = False,
 ) -> FigureResult:
-    """Mean first, then separate A, T, C, and G quality panels."""
-    supplied = tuple(
-        (index, sample)
-        for index, sample in enumerate(samples)
-        if sample.section is not None and sample.section.total_cycles
+    """Compare available reads, with mean-only quality shown by default."""
+    quality_names = _QUALITY_NAMES if include_per_base else ("mean",)
+    supplied_groups = tuple(
+        (
+            section_name,
+            tuple(
+                (index, sample)
+                for index, sample in enumerate(samples)
+                if sample.section is not None and sample.section.total_cycles
+            ),
+        )
+        for section_name, samples in groups
     )
-    if not supplied:
+    supplied_groups = tuple(
+        (name, supplied) for name, supplied in supplied_groups if supplied
+    )
+    if not supplied_groups:
         raise ValueError("Multi-fastp quality figures require supplied cycles")
 
     go = plotly(subject="Multi-fastp")
     from plotly.subplots import make_subplots
 
-    count = len(_QUALITY_NAMES)
+    panels = tuple(
+        (section_name, name, supplied)
+        for section_name, supplied in supplied_groups
+        for name in quality_names
+    )
+    count = len(panels)
     figure: Any = make_subplots(
         rows=count,
         cols=1,
         shared_xaxes=True,
-        vertical_spacing=0.045,
+        vertical_spacing=min(0.045, 0.4 / max(1, count - 1)),
         subplot_titles=tuple(
-            "Mean quality" if name == "mean" else f"{name} quality"
-            for name in _QUALITY_NAMES
+            f"{_read_label(section_name)} — "
+            f"{'Mean' if name == 'mean' else name} quality"
+            for section_name, name, _supplied in panels
         ),
     )
+
     maximum_cycles = max(
         sample.section.total_cycles
+        for _section_name, supplied in supplied_groups
         for _index, sample in supplied
         if sample.section is not None
     )
     maximum_quality = max(
         value
+        for _section_name, supplied in supplied_groups
         for _index, sample in supplied
         if sample.section is not None
-        for name in _QUALITY_NAMES
+        for name in quality_names
         for value in sample.section.quality_curves[name]
     )
+
     trace_indices: list[int] = []
-    for panel, name in enumerate(_QUALITY_NAMES, start=1):
+    legend_seen: set[int] = set()
+    for panel, (section_name, name, supplied) in enumerate(panels, start=1):
         for index, sample in supplied:
             assert sample.section is not None
             read = sample.section
@@ -273,19 +306,22 @@ def build_quality_curves(
                 read.quality_curves[name][cycle] if cycle < read.total_cycles else None
                 for cycle in range(maximum_cycles)
             ]
+            showlegend = index not in legend_seen
+            legend_seen.add(index)
             figure.add_trace(
                 go.Scatter(
                     x=list(range(1, maximum_cycles + 1)),
                     y=values,
                     name=_label(sample),
                     legendgroup=f"sample-{index}",
-                    showlegend=panel == 1,
+                    showlegend=showlegend,
                     mode="lines",
                     connectgaps=False,
                     line={"color": _color(pair.light, index)},
                     marker={"color": _color(pair.light, index)},
                     hovertemplate=(
                         f"Sample: {_label(sample)}<br>"
+                        f"Read section: {html.escape(_read_label(section_name))}<br>"
                         f"Series: {'Mean' if name == 'mean' else name}<br>"
                         "Cycle: %{x}<br>"
                         "Quality score: %{y}<extra></extra>"
@@ -321,14 +357,22 @@ def build_quality_curves(
     figure.update_layout(binding.light.layout)
     return (
         figure,
-        "Reported per-cycle quality scores by sample, with mean quality "
-        "followed by A, T, C, and G panels. All panels share a quality range. "
-        "Missing cycles remain gaps; no QC thresholds are assigned.",
+        "Reported per-cycle quality scores by sample and read section. "
+        + (
+            "Mean quality and A, T, C, and G quality are shown separately. "
+            if include_per_base
+            else "Only mean quality is displayed. "
+        )
+        + "All panels share a quality range. Missing cycles remain gaps; "
+        "no QC thresholds are assigned.",
         binding,
     )
 
 
-def _heatmap_updates(theme: Theme, count: int) -> TraceUpdates:
+def _heatmap_updates(
+    theme: Theme,
+    indices: tuple[int, ...],
+) -> TraceUpdates:
     ink = theme.text_on(theme.colors["surface"])
     return tuple(
         {
@@ -342,41 +386,63 @@ def _heatmap_updates(theme: Theme, count: int) -> TraceUpdates:
             "colorbar.title.font.family": theme.font_body,
             "colorbar.outlinecolor": theme.colors["border"],
         }
-        for index in range(count)
+        for index in indices
     )
 
 
 def build_content_curves(
     pair: ThemePair,
-    samples: tuple[SampleSection[FastpRead], ...],
+    groups: tuple[ReadGroup, ...],
 ) -> FigureResult:
-    """Six independent percentage heatmaps, retaining every selected sample."""
-    present = tuple(
-        sample
-        for sample in samples
-        if sample.section is not None and sample.section.total_cycles
+    """Show independent percentage heatmaps for each available read."""
+    supplied_groups = tuple(
+        (section_name, samples)
+        for section_name, samples in groups
+        if any(
+            sample.section is not None and sample.section.total_cycles
+            for sample in samples
+        )
     )
-    if not present:
+    if not supplied_groups:
         raise ValueError("Multi-fastp content figures require supplied cycles")
 
     maximum_cycles = max(
-        sample.section.total_cycles for sample in present if sample.section is not None
+        sample.section.total_cycles
+        for _section_name, samples in supplied_groups
+        for sample in samples
+        if sample.section is not None and sample.section.total_cycles
     )
     go = plotly(subject="Multi-fastp")
     from plotly.subplots import make_subplots
 
-    count = len(CONTENT_NAMES)
-    panel_height = max(220, len(samples) * 24)
+    panels = tuple(
+        (section_name, samples, index, name)
+        for section_name, samples in supplied_groups
+        for index, name in enumerate(CONTENT_NAMES)
+    )
+    count = len(panels)
+    panel_height = max(
+        220,
+        max(len(samples) for _name, samples in supplied_groups) * 24,
+    )
     plot_height = count * panel_height + (count - 1) * 70
     figure: Any = make_subplots(
         rows=count,
         cols=1,
         vertical_spacing=70 / plot_height,
-        subplot_titles=tuple(f"{name} content" for name in CONTENT_NAMES),
+        subplot_titles=tuple(
+            f"{_read_label(section_name)} — {name} content"
+            for section_name, _samples, _index, name in panels
+        ),
     )
-    labels = [_label(sample) for sample in samples]
+
     cycles = list(range(1, maximum_cycles + 1))
-    for index, name in enumerate(CONTENT_NAMES):
+    trace_indices: list[int] = []
+    for panel, (section_name, samples, index, name) in enumerate(
+        panels,
+        start=1,
+    ):
+        labels = [_label(sample) for sample in samples]
         values: list[list[float | None]] = []
         for sample in samples:
             read = sample.section
@@ -388,6 +454,7 @@ def build_content_curves(
                     for cycle in range(maximum_cycles)
                 ]
             )
+
         figure.add_trace(
             go.Heatmap(
                 x=cycles,
@@ -403,12 +470,13 @@ def build_content_curves(
                 hoverongaps=False,
                 hovertemplate=(
                     "Sample: %{y}<br>"
+                    f"Read section: {html.escape(_read_label(section_name))}<br>"
                     f"Series: {name}<br>"
                     "Cycle: %{x}<br>"
                     "Percent: %{z}<extra></extra>"
                 ),
             ),
-            row=index + 1,
+            row=panel,
             col=1,
         )
         figure.update_yaxes(
@@ -416,9 +484,10 @@ def build_content_curves(
             categoryorder="array",
             categoryarray=labels,
             autorange="reversed",
-            row=index + 1,
+            row=panel,
             col=1,
         )
+        trace_indices.append(index)
 
     _finish_panels(
         figure,
@@ -439,9 +508,10 @@ def build_content_curves(
             }
         )
 
+    indices = tuple(trace_indices)
     binding = bind_theme(
         pair,
-        lambda theme: _heatmap_updates(theme, count),
+        lambda theme: _heatmap_updates(theme, indices),
         extra_layout=lambda theme: _panel_layout(theme, count),
     )
     figure.update_layout(binding.light.layout)
@@ -451,7 +521,8 @@ def build_content_curves(
     return (
         figure,
         "Reported A, T, C, G, N, and GC fractions displayed as percentages "
-        "in separate sample-by-cycle heatmaps on fixed 0–100 scales. "
-        "GC overlaps C and G. Missing sections and cycles remain blank.",
+        "in separate sample-by-cycle heatmaps for each available read section. "
+        "All heatmaps use fixed 0–100 scales. GC overlaps C and G. "
+        "Missing sections and cycles remain blank.",
         binding,
     )

@@ -46,6 +46,32 @@ def sample(
     )
 
 
+def empty_read_payload() -> dict[str, JsonValue]:
+    """A reported read section with valid metadata but no supplied cycles."""
+    return {
+        "total_reads": 0,
+        "total_bases": 0,
+        "q20_bases": 0,
+        "q30_bases": 0,
+        "total_cycles": 0,
+        "quality_curves": {
+            "mean": [],
+            "A": [],
+            "T": [],
+            "C": [],
+            "G": [],
+        },
+        "content_curves": {
+            "A": [],
+            "T": [],
+            "C": [],
+            "G": [],
+            "N": [],
+            "GC": [],
+        },
+    }
+
+
 @pytest.fixture
 def setup(monkeypatch: pytest.MonkeyPatch) -> Mock:
     selection = MultiRenderSpec(
@@ -197,3 +223,89 @@ def test_component_roster() -> None:
         "bio.fastp_multi_quality_curves",
         "bio.fastp_multi_content_curves",
     }
+
+
+@pytest.mark.parametrize(
+    "component_id",
+    (
+        "bio.fastp_multi_quality_curves",
+        "bio.fastp_multi_content_curves",
+    ),
+)
+@pytest.mark.parametrize("include_read2", (False, True))
+def test_stage_selects_available_reads(
+    setup: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+    component_id: str,
+    include_read2: bool,
+) -> None:
+    spec, _cohort = setup.return_value
+    payload: dict[str, JsonValue] = {
+        "read1_before_filtering": empty_read_payload(),
+    }
+    if include_read2:
+        payload["read2_before_filtering"] = empty_read_payload()
+
+    setup.return_value = (
+        FastpMultiRenderSpec(
+            selection=spec.selection,
+            section=None,
+            stage="before_filtering",
+        ),
+        (sample(payload),),
+    )
+    metadata = Mock(return_value="<p>Read metadata</p>")
+    monkeypatch.setattr(
+        components.multi_tables,
+        "read_metadata_html",
+        metadata,
+    )
+
+    result = render(component_id)
+
+    assert result.html is not None
+    assert "read1 before filtering" in result.html
+    assert ("read2 before filtering" in result.html) is include_read2
+    assert metadata.call_count == (2 if include_read2 else 1)
+
+
+def test_stage_retains_sample_missing_read2(
+    setup: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spec, _cohort = setup.return_value
+    setup.return_value = (
+        FastpMultiRenderSpec(
+            selection=spec.selection,
+            section=None,
+            stage="after_filtering",
+        ),
+        (
+            sample(
+                {
+                    "read1_after_filtering": empty_read_payload(),
+                    "read2_after_filtering": empty_read_payload(),
+                },
+            ),
+            sample(
+                {"read1_after_filtering": empty_read_payload()},
+                "B",
+            ),
+        ),
+    )
+    metadata = Mock(return_value="<p>Read metadata</p>")
+    monkeypatch.setattr(
+        components.multi_tables,
+        "read_metadata_html",
+        metadata,
+    )
+
+    result = render("bio.fastp_multi_content_curves")
+
+    assert result.html is not None
+    assert metadata.call_count == 2
+    read2_samples = metadata.call_args_list[1].args[1]
+    assert len(read2_samples) == 2
+    assert read2_samples[0].section is not None
+    assert read2_samples[1].section is None
+    assert read2_samples[1].unavailable is not None

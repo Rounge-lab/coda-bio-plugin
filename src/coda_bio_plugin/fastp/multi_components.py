@@ -59,6 +59,7 @@ def _load(
     *,
     supports_table: bool = False,
     requires_section: bool = False,
+    supports_per_base: bool = False,
 ) -> tuple[FastpMultiRenderSpec, tuple[SampleReport, ...]]:
     spec = parse_multi_parameters(
         context,
@@ -66,6 +67,7 @@ def _load(
         parameters,
         supports_table=supports_table,
         requires_section=requires_section,
+        supports_per_base=supports_per_base,
     )
     return spec, read_cohort(context, component_id, spec)
 
@@ -106,13 +108,15 @@ def _chart_result(
     rows: tuple[tuple[str, ...], ...],
     explanation: str,
     empty_message: str,
+    additional_table_html: str = "",
 ) -> RenderedComponent:
     suffix = f'<p class="coda-bio__explanation">{html.escape(explanation)}</p>'
     if spec.include_table:
         suffix += disclosure_html(
             context,
             "Complete reported data",
-            multi_tables.plain_table_html(context, headers, rows, spec),
+            additional_table_html
+            + multi_tables.plain_table_html(context, headers, rows, spec),
             namespace=_NAMESPACE,
         )
 
@@ -196,7 +200,7 @@ def render_filtering_result(
         if sample.section is not None
         for name, count in filtering_counts(sample.section)
     )
-    metadata = multi_tables.filtering_metadata_html(context, samples, spec)
+    metadata = ""
     if all(count == "0" for _label, _name, count in rows):
         metadata += _empty("All supplied filtering outcome counts are zero.")
 
@@ -213,6 +217,11 @@ def render_filtering_result(
             "Colors identify outcomes, not QC decisions."
         ),
         empty_message="No filtering outcomes.",
+        additional_table_html=(
+            multi_tables.filtering_metadata_html(context, samples, spec)
+            if spec.include_table
+            else ""
+        ),
     )
 
 
@@ -256,6 +265,15 @@ def render_insert_size(
     )
 
 
+def _read_selector(
+    section_name: str,
+) -> Callable[[FastpReport], FastpRead | None]:
+    def select(report: FastpReport) -> FastpRead | None:
+        return selected_read(report, section_name)
+
+    return select
+
+
 def _curve_renderer(*, content: bool) -> Renderer:
     component_id = (
         "bio.fastp_multi_content_curves"
@@ -274,58 +292,110 @@ def _curve_renderer(*, content: bool) -> Renderer:
             parameters,
             supports_table=True,
             requires_section=True,
+            supports_per_base=not content,
         )
-        assert spec.section is not None
-        section_name = spec.section
-        samples: tuple[SampleSection[FastpRead], ...] = select_sections(
-            component_id,
-            cohort,
-            section_name,
-            lambda report: selected_read(report, section_name),
+
+        section_names: tuple[str, ...]
+        if spec.section is not None:
+            section_names = (spec.section,)
+        else:
+            assert spec.stage is not None
+            section_names = (
+                f"read1_{spec.stage}",
+                f"read2_{spec.stage}",
+            )
+
+        groups: tuple[multi_figures.ReadGroup, ...] = tuple(
+            (
+                section_name,
+                select_sections(
+                    component_id,
+                    cohort,
+                    section_name,
+                    _read_selector(section_name),
+                ),
+            )
+            for section_name in section_names
         )
-        if not any(sample.section is not None for sample in samples):
-            return _unavailable(component_id, samples)
+        available_groups = tuple(
+            (section_name, samples)
+            for section_name, samples in groups
+            if any(sample.section is not None for sample in samples)
+        )
+        if not available_groups:
+            return _unavailable(
+                component_id,
+                tuple(
+                    sample for _section_name, samples in groups for sample in samples
+                ),
+            )
 
         headers: tuple[str, ...] = ()
         rows: list[tuple[str, ...]] = []
-        for sample in samples:
-            if sample.section is None:
-                continue
-            curve_headers, curve_rows = curve_table(sample.section, content=content)
-            headers = ("Sample", *curve_headers)
-            rows.extend(
-                (sample.sample.address.binding.value, *row) for row in curve_rows
+        metadata_parts: list[str] = []
+        for section_name, samples in available_groups:
+            metadata_parts.append(
+                f"<p>Read section: "
+                f"{html.escape(section_name.replace('_', ' '))}</p>"
+                + multi_tables.read_metadata_html(context, samples, spec)
             )
+            for sample in samples:
+                if sample.section is None:
+                    continue
+                curve_headers, curve_rows = curve_table(
+                    sample.section,
+                    content=content,
+                )
+                headers = ("Sample", "Read section", *curve_headers)
+                rows.extend(
+                    (
+                        sample.sample.address.binding.value,
+                        section_name,
+                        *row,
+                    )
+                    for row in curve_rows
+                )
 
         has_cycles = any(
             sample.section is not None and sample.section.total_cycles
+            for _section_name, samples in available_groups
             for sample in samples
         )
-        builder = (
-            multi_figures.build_content_curves
+        figure_result: FigureResult | None = None
+        if has_cycles:
+            if content:
+                figure_result = multi_figures.build_content_curves(
+                    context.theme,
+                    available_groups,
+                )
+            else:
+                figure_result = multi_figures.build_quality_curves(
+                    context.theme,
+                    available_groups,
+                    include_per_base=spec.include_per_base,
+                )
+
+        explanation = (
+            "Supplied fractions are displayed as percentages on fixed "
+            "0–100 scales. GC overlaps C and G; panels are not stacked. "
+            "Available reads are shown separately. Missing cycles remain blank."
             if content
-            else multi_figures.build_quality_curves
+            else (
+                "Panels show supplied mean quality"
+                + (" and A, T, C, and G quality" if spec.include_per_base else " only")
+                + " for each available read on a shared scale. "
+                "Missing cycles remain gaps. No QC thresholds are assigned."
+            )
         )
-        metadata = (
-            f"<p>Read section: {html.escape(section_name.replace('_', ' '))}</p>"
-            + multi_tables.read_metadata_html(context, samples, spec)
-        )
+
         return _chart_result(
             context,
             spec,
-            builder(context.theme, samples) if has_cycles else None,
-            metadata=metadata,
+            figure_result,
+            metadata="".join(metadata_parts),
             headers=headers,
             rows=tuple(rows),
-            explanation=(
-                "Supplied fractions are displayed as percentages on fixed "
-                "0–100 scales. GC overlaps C and G; panels are not stacked. "
-                "Missing cycles remain blank."
-                if content
-                else "Panels show supplied mean, A, T, C, and G quality "
-                "scores on a shared scale. Missing cycles remain gaps. "
-                "No QC thresholds are assigned."
-            ),
+            explanation=explanation,
             empty_message="The selected read sections contain no cycles.",
         )
 
