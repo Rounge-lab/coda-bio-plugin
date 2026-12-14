@@ -178,7 +178,7 @@ def summary_table_html(
     *,
     policy: TablePolicy = _DEFAULT_TABLE_POLICY,
 ) -> str:
-    """Render references by assemblies using one scale across the matrix."""
+    """Render assemblies by references using one scale across the matrix."""
     maximum: int | float = (
         100
         if report.metric == "genome_fraction"
@@ -194,10 +194,16 @@ def summary_table_html(
         )
     )
     columns = (
-        Column("Reference"),
-        *(Column(assembly, maximum=maximum) for assembly in report.assemblies),
+        Column("Assembly"),
+        *(Column(row.label, maximum=maximum) for row in report.rows),
     )
-    rows = tuple((QuastCell(row.label, None), *row.cells) for row in report.rows)
+    rows = tuple(
+        (
+            QuastCell(assembly, None),
+            *(row.cells[index] for row in report.rows),
+        )
+        for index, assembly in enumerate(report.assemblies)
+    )
     return decorated_table_html(
         context,
         columns,

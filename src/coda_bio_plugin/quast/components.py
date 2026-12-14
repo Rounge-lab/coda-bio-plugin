@@ -279,7 +279,7 @@ QUAST_COMPONENTS: Final[tuple[ReportComponent, ...]] = (
     ReportComponent(
         id="bio.quast_reference_heatmap",
         title="QUAST reference heatmap",
-        description="An explicitly identified reference-by-assembly summary matrix.",
+        description="An explicitly identified assembly-by-reference summary matrix.",
         render=render_reference_heatmap,
         chrome=ComponentChrome.CARD,
         css=QUAST_TABLE_CSS,
