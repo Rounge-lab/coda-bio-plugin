@@ -86,6 +86,19 @@ def _panel_layout(
     return updates
 
 
+def _quality_panel_layout(
+    theme: Theme,
+    count: int,
+) -> dict[str, JsonValue]:
+    """Theme panel axes, titles, and three quality bands per panel."""
+    updates = _panel_layout(theme, count)
+    for panel in range(count):
+        for band, token in enumerate(("danger", "warning", "success")):
+            index = panel * 3 + band
+            updates[f"shapes[{index}].fillcolor"] = theme.colors[token]
+    return updates
+
+
 def _finish_panels(
     figure: Any,
     pair: ThemePair,
@@ -287,14 +300,19 @@ def build_quality_curves(
         for _index, sample in supplied
         if sample.section is not None
     )
-    maximum_quality = max(
+    quality_values = [
         value
         for _section_name, supplied in supplied_groups
         for _index, sample in supplied
         if sample.section is not None
         for name in quality_names
         for value in sample.section.quality_curves[name]
-    )
+    ]
+    minimum = min(0.0, min(quality_values))
+    maximum = max(40.0, max(quality_values))
+    padding = max((maximum - minimum) * 0.05, 1.0)
+    low = minimum - padding if minimum < 0 else minimum
+    high = maximum + padding if maximum > 40 else maximum
 
     trace_indices: list[int] = []
     legend_seen: set[int] = set()
@@ -343,16 +361,31 @@ def build_quality_curves(
         type="linear",
         dtick=1 if maximum_cycles <= 20 else None,
     )
-    figure.update_yaxes(
-        range=[0, maximum_quality * 1.05 if maximum_quality > 0 else 1],
-    )
+    figure.update_yaxes(range=[low, high])
+
+    for panel in range(1, count + 1):
+        for bottom, top, token in (
+            (low, 20, "danger"),
+            (20, 28, "warning"),
+            (28, high, "success"),
+        ):
+            figure.add_hrect(
+                y0=bottom,
+                y1=top,
+                fillcolor=pair.light.colors[token],
+                opacity=0.15,
+                line_width=0,
+                layer="below",
+                row=panel,
+                col=1,
+            )
     figure.update_layout(legend={"groupclick": "togglegroup"})
 
     indices = tuple(trace_indices)
     binding = bind_theme(
         pair,
         lambda theme: _line_updates(theme, indices),
-        extra_layout=lambda theme: _panel_layout(theme, count),
+        extra_layout=lambda theme: _quality_panel_layout(theme, count),
     )
     figure.update_layout(binding.light.layout)
     return (
@@ -363,8 +396,9 @@ def build_quality_curves(
             if include_per_base
             else "Only mean quality is displayed. "
         )
-        + "All panels share a quality range. Missing cycles remain gaps; "
-        "no QC thresholds are assigned.",
+        + "All panels share a quality range. Missing cycles remain gaps. "
+        "Background bands match FastQC: below 20, 20–28, and above 28; "
+        "these are visual guides, not producer-reported QC decisions.",
         binding,
     )
 

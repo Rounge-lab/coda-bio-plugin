@@ -274,6 +274,35 @@ def _read_selector(
     return select
 
 
+def _read_groups(
+    component_id: str,
+    cohort: tuple[SampleReport, ...],
+    spec: FastpMultiRenderSpec,
+) -> tuple[multi_figures.ReadGroup, ...]:
+    """Select explicit read sections without dropping unavailable samples."""
+    if spec.section is not None:
+        section_names = (spec.section,)
+    else:
+        assert spec.stage is not None
+        section_names = (
+            f"read1_{spec.stage}",
+            f"read2_{spec.stage}",
+        )
+
+    return tuple(
+        (
+            section_name,
+            select_sections(
+                component_id,
+                cohort,
+                section_name,
+                _read_selector(section_name),
+            ),
+        )
+        for section_name in section_names
+    )
+
+
 def _curve_renderer(*, content: bool) -> Renderer:
     component_id = (
         "bio.fastp_multi_content_curves"
@@ -295,28 +324,7 @@ def _curve_renderer(*, content: bool) -> Renderer:
             supports_per_base=not content,
         )
 
-        section_names: tuple[str, ...]
-        if spec.section is not None:
-            section_names = (spec.section,)
-        else:
-            assert spec.stage is not None
-            section_names = (
-                f"read1_{spec.stage}",
-                f"read2_{spec.stage}",
-            )
-
-        groups: tuple[multi_figures.ReadGroup, ...] = tuple(
-            (
-                section_name,
-                select_sections(
-                    component_id,
-                    cohort,
-                    section_name,
-                    _read_selector(section_name),
-                ),
-            )
-            for section_name in section_names
-        )
+        groups = _read_groups(component_id, cohort, spec)
         available_groups = tuple(
             (section_name, samples)
             for section_name, samples in groups
@@ -332,13 +340,7 @@ def _curve_renderer(*, content: bool) -> Renderer:
 
         headers: tuple[str, ...] = ()
         rows: list[tuple[str, ...]] = []
-        metadata_parts: list[str] = []
         for section_name, samples in available_groups:
-            metadata_parts.append(
-                f"<p>Read section: "
-                f"{html.escape(section_name.replace('_', ' '))}</p>"
-                + multi_tables.read_metadata_html(context, samples, spec)
-            )
             for sample in samples:
                 if sample.section is None:
                     continue
@@ -385,7 +387,9 @@ def _curve_renderer(*, content: bool) -> Renderer:
                 "Panels show supplied mean quality"
                 + (" and A, T, C, and G quality" if spec.include_per_base else " only")
                 + " for each available read on a shared scale. "
-                "Missing cycles remain gaps. No QC thresholds are assigned."
+                "Missing cycles remain gaps. Background bands match FastQC: "
+                "below 20, 20–28, and above 28. These are visual guides, "
+                "not producer-reported QC decisions."
             )
         )
 
@@ -393,7 +397,7 @@ def _curve_renderer(*, content: bool) -> Renderer:
             context,
             spec,
             figure_result,
-            metadata="".join(metadata_parts),
+            metadata="",
             headers=headers,
             rows=tuple(rows),
             explanation=explanation,
@@ -401,6 +405,40 @@ def _curve_renderer(*, content: bool) -> Renderer:
         )
 
     return render
+
+
+def render_read_statistics(
+    context: RenderContext,
+    _info: PlacementInfo,
+    parameters: ComponentParameters,
+) -> RenderedComponent:
+    """Render the shared read statistics independently of either chart."""
+    component_id = "bio.fastp_multi_read_statistics"
+    spec, cohort = _load(
+        context,
+        component_id,
+        parameters,
+        requires_section=True,
+    )
+    groups = _read_groups(component_id, cohort, spec)
+
+    if not any(
+        sample.section is not None
+        for _section_name, samples in groups
+        for sample in samples
+    ):
+        return _unavailable(
+            component_id,
+            tuple(sample for _section_name, samples in groups for sample in samples),
+        )
+
+    body = "".join(
+        "<p>Read section: "
+        f"{html.escape(section_name.replace('_', ' '))}</p>"
+        + multi_tables.read_metadata_html(context, samples, spec)
+        for section_name, samples in groups
+    )
+    return RenderedComponent.from_html(_wrap(body, spec))
 
 
 def _component(
@@ -472,5 +510,11 @@ FASTP_MULTI_COMPONENTS: Final[tuple[ReportComponent, ...]] = (
         "Multi-sample fastp content curves",
         "Reported per-cycle nucleotide and GC percentage heatmaps.",
         _curve_renderer(content=True),
+    ),
+    _component(
+        "bio.fastp_multi_read_statistics",
+        "Multi-sample fastp read statistics",
+        "Reported read counts, bases, quality-base counts, cycles, and availability.",
+        render_read_statistics,
     ),
 )

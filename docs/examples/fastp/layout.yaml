@@ -129,9 +129,6 @@ tabs:
           artifact: "org.example.fastp.{sample.token}"
           dimension: sample
           stage: before_filtering
-          include_table: true
-          max_visible_rows: 10
-          copy_rows: all
           caption: >
             Synthetic mean-quality curves for R1 and R2 when available.
             Mean quality is the default; nucleotide-specific quality panels
@@ -142,13 +139,16 @@ tabs:
           artifact: "org.example.fastp.{sample.token}"
           dimension: sample
           stage: before_filtering
-          include_table: true
-          max_visible_rows: 10
-          copy_rows: visible
           caption: >
             Synthetic base-content curves with adjacent R1 and R2 rows for
             each sample in the same six heatmaps. Variant C has no R2 section;
             its R2 rows remain blank. Missing curve tails are not zero-filled.
+
+      - id: bio.fastp_multi_read_statistics
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          stage: before_filtering
 
   - title: Multi-sample after filtering
     components:
@@ -157,9 +157,6 @@ tabs:
           artifact: "org.example.fastp.{sample.token}"
           dimension: sample
           stage: after_filtering
-          include_table: true
-          max_visible_rows: 10
-          copy_rows: all
           caption: >
             Synthetic after-filtering mean-quality curves for each available
             read. Variant C has no R2 section. Missing cycles remain gaps.
@@ -169,14 +166,17 @@ tabs:
           artifact: "org.example.fastp.{sample.token}"
           dimension: sample
           stage: after_filtering
-          include_table: true
-          max_visible_rows: 10
-          copy_rows: visible
           caption: >
             Synthetic after-filtering base-content curves. Each heatmap
             compares both reads across all samples, with R1 and R2 rows
             adjacent within each sample. Missing sections and cycles remain
             blank.
+
+      - id: bio.fastp_multi_read_statistics
+        parameters:
+          artifact: "org.example.fastp.{sample.token}"
+          dimension: sample
+          stage: after_filtering
 
   - title: Multi-sample nucleotide quality
     components:
