@@ -280,6 +280,7 @@ def _read_groups(
     spec: FastpMultiRenderSpec,
 ) -> tuple[multi_figures.ReadGroup, ...]:
     """Select explicit read sections without dropping unavailable samples."""
+    section_names: tuple[str, ...]
     if spec.section is not None:
         section_names = (spec.section,)
     else:

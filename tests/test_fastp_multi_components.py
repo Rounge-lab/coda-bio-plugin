@@ -222,6 +222,7 @@ def test_component_roster() -> None:
         "bio.fastp_multi_insert_size",
         "bio.fastp_multi_quality_curves",
         "bio.fastp_multi_content_curves",
+        "bio.fastp_multi_read_statistics",
     }
 
 
@@ -254,7 +255,22 @@ def test_stage_selects_available_reads(
         ),
         (sample(payload),),
     )
-    metadata = Mock(return_value="<p>Read metadata</p>")
+
+    selected_groups: list[tuple[components.multi_figures.ReadGroup, ...]] = []
+    original = components._read_groups
+
+    def capture_groups(
+        component_id: str,
+        cohort: tuple[SampleReport, ...],
+        spec: FastpMultiRenderSpec,
+    ) -> tuple[components.multi_figures.ReadGroup, ...]:
+        groups = original(component_id, cohort, spec)
+        selected_groups.append(groups)
+        return groups
+
+    monkeypatch.setattr(components, "_read_groups", capture_groups)
+
+    metadata = Mock(side_effect=AssertionError("Metadata belongs to its own component"))
     monkeypatch.setattr(
         components.multi_tables,
         "read_metadata_html",
@@ -264,9 +280,19 @@ def test_stage_selects_available_reads(
     result = render(component_id)
 
     assert result.html is not None
-    assert "read1 before filtering" in result.html
-    assert ("read2 before filtering" in result.html) is include_read2
-    assert metadata.call_count == (2 if include_read2 else 1)
+    assert "The selected read sections contain no cycles." in result.html
+    assert "<details>" in result.html  # Optional complete curve data remains.
+    assert "Read section:" not in result.html
+    metadata.assert_not_called()
+
+    assert len(selected_groups) == 1
+    groups = selected_groups[0]
+    assert [name for name, _samples in groups] == [
+        "read1_before_filtering",
+        "read2_before_filtering",
+    ]
+    assert groups[0][1][0].section is not None
+    assert (groups[1][1][0].section is not None) is include_read2
 
 
 def test_stage_retains_sample_missing_read2(
@@ -300,7 +326,7 @@ def test_stage_retains_sample_missing_read2(
         metadata,
     )
 
-    result = render("bio.fastp_multi_content_curves")
+    result = render("bio.fastp_multi_read_statistics")
 
     assert result.html is not None
     assert metadata.call_count == 2
@@ -309,3 +335,85 @@ def test_stage_retains_sample_missing_read2(
     assert read2_samples[0].section is not None
     assert read2_samples[1].section is None
     assert read2_samples[1].unavailable is not None
+    assert "read1 after filtering" in result.html
+    assert "read2 after filtering" in result.html
+    assert "Read metadata" in result.html
+
+
+@pytest.mark.parametrize("include_read2", (False, True))
+def test_read_statistics_stage_preserves_both_selected_sections(
+    setup: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+    include_read2: bool,
+) -> None:
+    spec, _cohort = setup.return_value
+    payload: dict[str, JsonValue] = {
+        "read1_before_filtering": empty_read_payload(),
+    }
+    if include_read2:
+        payload["read2_before_filtering"] = empty_read_payload()
+
+    setup.return_value = (
+        FastpMultiRenderSpec(
+            selection=spec.selection,
+            section=None,
+            stage="before_filtering",
+        ),
+        (sample(payload),),
+    )
+    metadata = Mock(return_value="<table>Read metadata</table>")
+    monkeypatch.setattr(
+        components.multi_tables,
+        "read_metadata_html",
+        metadata,
+    )
+
+    result = render("bio.fastp_multi_read_statistics")
+
+    assert result.html is not None
+    assert "read1 before filtering" in result.html
+    assert "read2 before filtering" in result.html
+    assert "&lt;caption&gt;" in result.html
+    assert metadata.call_count == 2
+
+    read1_samples = metadata.call_args_list[0].args[1]
+    read2_samples = metadata.call_args_list[1].args[1]
+    assert read1_samples[0].section is not None
+    assert (read2_samples[0].section is not None) is include_read2
+    if not include_read2:
+        assert read2_samples[0].unavailable is not None
+
+
+def test_read_statistics_explicit_section(
+    setup: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spec, _cohort = setup.return_value
+    setup.return_value = (
+        FastpMultiRenderSpec(
+            selection=spec.selection,
+            section="read1_after_filtering",
+        ),
+        (
+            sample({"read1_after_filtering": empty_read_payload()}),
+            sample(None, "B"),
+        ),
+    )
+    metadata = Mock(return_value="<table>Read metadata</table>")
+    monkeypatch.setattr(
+        components.multi_tables,
+        "read_metadata_html",
+        metadata,
+    )
+
+    result = render("bio.fastp_multi_read_statistics")
+
+    assert result.html is not None
+    assert "read1 after filtering" in result.html
+    assert "read2 after filtering" not in result.html
+    metadata.assert_called_once()
+    selected = metadata.call_args.args[1]
+    assert len(selected) == 2
+    assert selected[0].section is not None
+    assert selected[1].section is None
+    assert selected[1].unavailable == "Artifact unavailable"

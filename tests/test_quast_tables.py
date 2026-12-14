@@ -165,4 +165,41 @@ def test_table_policy_preserves_complete_data(
 
     assert 'data-max-visible-rows="1"' in markup
     assert 'data-copy-rows="visible"' in markup
+    assert markup.count("<tr>") == len(report.assemblies) + 1
+
+
+def test_summary_transposes_references_into_columns(
+    context: RenderContext,
+) -> None:
+    report = parse_quast(
+        "Assemblies\tB\tA\n"
+        "Reference alpha\t10\t20\n"
+        "Reference beta\t30\t40\n"
+        "Reference gamma\t50\t60\n",
+        format="bio.quast_summary",
+        metric="misassemblies",
+    )
+    markup = tables.summary_table_html(context, report)
+    header, body = markup.split("</thead>", 1)
+
+    assert 'data-key="Assembly"' in header
+    assert header.index('data-key="Reference alpha"') < header.index(
+        'data-key="Reference beta"'
+    )
+    assert header.index('data-key="Reference beta"') < header.index(
+        'data-key="Reference gamma"'
+    )
+    assert 'data-key="B"' not in header
+    assert 'data-key="A"' not in header
     assert markup.count("<tr>") == 3
+
+    body_rows = body.split("<tr>")[1:]
+    assert len(body_rows) == 2
+
+    for row, values in zip(
+        body_rows,
+        (("B", "10", "30", "50"), ("A", "20", "40", "60")),
+        strict=True,
+    ):
+        positions = [row.index(f">{value}</span>") for value in values]
+        assert positions == sorted(positions)

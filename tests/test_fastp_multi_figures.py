@@ -19,12 +19,18 @@ pytest.importorskip("plotly")
 
 @pytest.fixture
 def pair() -> ThemePair:
-    def theme(series: tuple[str, ...]) -> SimpleNamespace:
+    def theme(
+        series: tuple[str, ...],
+        bands: tuple[str, str, str],
+    ) -> SimpleNamespace:
         return SimpleNamespace(
             series=series,
             colors={
                 "surface": "#ffffff",
                 "border": "#888888",
+                "danger": bands[0],
+                "warning": bands[1],
+                "success": bands[2],
             },
             font_body="sans-serif",
             text_on=lambda background: "#111111",
@@ -33,8 +39,14 @@ def pair() -> ThemePair:
     return cast(
         ThemePair,
         SimpleNamespace(
-            light=theme(("#112233", "#445566", "#778899")),
-            dark=theme(("#aabbcc", "#ddeeff", "#8899aa")),
+            light=theme(
+                ("#112233", "#445566", "#778899"),
+                ("#cc1122", "#ddaa22", "#22aa44"),
+            ),
+            dark=theme(
+                ("#aabbcc", "#ddeeff", "#8899aa"),
+                ("#ff6677", "#ffdd66", "#66dd88"),
+            ),
         ),
     )
 
@@ -337,3 +349,73 @@ def test_content_combines_reads_and_retains_missing_read_rows(
 
     assert len(binding.dark.traces) == 6
     assert "yaxis6.linecolor" in binding.dark.layout
+
+
+@pytest.mark.parametrize("include_per_base", (False, True))
+def test_quality_background_bands_match_fastqc(
+    pair: ThemePair,
+    include_per_base: bool,
+) -> None:
+    figure, description, binding = figures.build_quality_curves(
+        pair,
+        (
+            ("read1_before_filtering", (sample("A", read(3)),)),
+            ("read2_before_filtering", (sample("A", read(2)),)),
+        ),
+        include_per_base=include_per_base,
+    )
+    layout = figure.to_plotly_json()["layout"]
+    panel_count = 10 if include_per_base else 2
+
+    assert len(layout["shapes"]) == panel_count * 3
+    assert layout["yaxis"]["range"] == [0, 40]
+    assert "Background bands match FastQC" in description
+
+    for panel in range(panel_count):
+        suffix = "" if panel == 0 else str(panel + 1)
+        assert layout[f"yaxis{suffix}"]["range"] == [0, 40]
+
+        for band, (bottom, top, token) in enumerate(
+            (
+                (0, 20, "danger"),
+                (20, 28, "warning"),
+                (28, 40, "success"),
+            )
+        ):
+            index = panel * 3 + band
+            shape = layout["shapes"][index]
+
+            assert shape["y0"] == bottom
+            assert shape["y1"] == top
+            assert shape["yref"] == f"y{suffix}"
+            assert shape["xref"] == f"x{suffix} domain"
+            assert shape["fillcolor"] == pair.light.colors[token]
+            assert shape["opacity"] == 0.15
+            assert shape["line"]["width"] == 0
+            assert shape["layer"] == "below"
+
+            key = f"shapes[{index}].fillcolor"
+            assert binding.light.layout[key] == pair.light.colors[token]
+            assert binding.dark.layout[key] == pair.dark.colors[token]
+
+
+def test_quality_range_preserves_values_outside_standard_bands(
+    pair: ThemePair,
+) -> None:
+    from dataclasses import replace
+
+    section = replace(
+        read(2),
+        quality_curves={name: (-5.0, 50.0) for name in ("A", "T", "C", "G", "mean")},
+    )
+    figure, _description, _binding = figures.build_quality_curves(
+        pair,
+        (("read1_before_filtering", (sample("A", section),)),),
+    )
+    layout = figure.to_plotly_json()["layout"]
+    low, high = layout["yaxis"]["range"]
+
+    assert low < -5
+    assert high > 50
+    assert layout["shapes"][0]["y0"] == low
+    assert layout["shapes"][2]["y1"] == high
