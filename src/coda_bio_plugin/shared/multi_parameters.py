@@ -9,6 +9,7 @@ from pydantic import TypeAdapter, ValidationError
 from workflow_coda.components import ComponentParameters
 from workflow_coda.context import RenderContext
 from workflow_coda.core.table import _copy_rows_from, _max_visible_rows_from
+from workflow_coda.errors import ArtifactUnavailableError
 from workflow_coda.manifest.dimensions import (
     DimensionAxis,
     DimensionName,
@@ -104,9 +105,9 @@ def _resolve_axis(
 
     if explicit is None:
         if catalog_axis is None:
-            raise ValueError(
+            raise ArtifactUnavailableError(
                 f"{component_id}: manifest declares no dimension {dimension!r}; "
-                "provide an explicit 'axis' or declare the dimension catalog"
+                "no recorded bindings are available for this comparison"
             )
         return catalog_axis
 
@@ -170,7 +171,7 @@ def parse_multi_parameters(
     supports_table: bool,
     extra_parameters: frozenset[str] = frozenset(),
 ) -> MultiRenderSpec:
-    """Validate every parameter and address before artifact reads."""
+    """Validate configuration before resolving bindings and reading artifacts."""
     common = parse_parameters(
         component_id,
         parameters,
@@ -186,9 +187,14 @@ def parse_multi_parameters(
     except ValueError as exc:
         message = str(exc).removeprefix("core.table: ")
         raise ValueError(f"{component_id}: {message}") from exc
+
     dimension = _dimension(component_id, parameters)
+    pattern = _template_pattern(
+        component_id,
+        common.artifact_type,
+        dimension,
+    )
     axis = _resolve_axis(context, component_id, parameters, dimension)
-    pattern = _template_pattern(component_id, common.artifact_type, dimension)
     samples = tuple(
         _address(component_id, common.artifact_type, pattern, binding)
         for binding in axis
