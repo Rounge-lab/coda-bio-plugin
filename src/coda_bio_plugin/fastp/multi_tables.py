@@ -23,10 +23,11 @@ _NAMESPACE = "coda-bio"
 
 @dataclass(frozen=True, slots=True)
 class Cell:
-    """Visible text and an optional numeric magnitude."""
+    """Visible text, optional numeric magnitude, and row-span behavior."""
 
     text: str
     number: int | float | None = None
+    rowspan: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +66,7 @@ def decorated_table_html(
     headers: list[str] = []
     maxima: list[int | float] = []
     for index, column in enumerate(columns):
-        cells = tuple(row[index] for row in rows)
+        cells = tuple(row[index] for row in rows if row[index].rowspan != 0)
         numeric = bool(cells) and all(cell.number is not None for cell in cells)
         headers.append(
             f'<th scope="col" data-key="{html.escape(column.label, quote=True)}" '
@@ -82,6 +83,9 @@ def decorated_table_html(
         )
 
     def cell_html(cell: Cell, index: int) -> str:
+        if cell.rowspan == 0:
+            return ""
+
         decoration = ""
         maximum = maxima[index]
         if columns[index].bars and cell.number is not None and maximum > 0:
@@ -90,8 +94,10 @@ def decorated_table_html(
                 '<span class="coda-bio-fastp-multi__bar" aria-hidden="true" '
                 f'style="width: {width:.12g}%;"></span>'
             )
+
+        span = f' rowspan="{cell.rowspan}"' if cell.rowspan > 1 else ""
         return (
-            '<td class="coda-bio-fastp-multi__cell">'
+            f'<td class="coda-bio-fastp-multi__cell"{span}>'
             f'{decoration}<span class="coda-bio-fastp-multi__value">'
             f"{html.escape(cell.text)}</span></td>"
         )
@@ -141,13 +147,17 @@ def plain_table_html(
 
 def _summary_cells(metrics: FastpSummaryMetrics | None) -> tuple[Cell, ...]:
     if metrics is None:
-        return tuple(Cell("Unavailable") for _ in range(5))
+        return tuple(Cell("Unavailable") for _ in range(9))
     return (
         _numeric(metrics.total_reads),
         _numeric(metrics.total_bases),
+        _numeric(metrics.q20_bases),
+        _numeric(metrics.q30_bases),
+        _numeric(metrics.q20_rate, percent=True),
         _numeric(metrics.q30_rate, percent=True),
         _numeric(metrics.gc_content, percent=True),
         _numeric(metrics.read1_mean_length),
+        _numeric(metrics.read2_mean_length),
     )
 
 
@@ -156,43 +166,57 @@ def overview_html(
     cohort: tuple[SampleReport, ...],
     spec: FastpMultiRenderSpec,
 ) -> str:
-    """One row per sample, with complete additional summary measurements."""
+    """Two rows per sample, with merged identity and metadata-only details."""
     measures = (
         ("Reads", None),
         ("Bases", None),
+        ("Q20 bases", None),
+        ("Q30 bases", None),
+        ("Q20 (%)", 100),
         ("Q30 (%)", 100),
         ("GC (%)", 100),
         ("Read 1 mean length (bp)", None),
+        ("Read 2 mean length (bp)", None),
     )
     columns = (
         Column("Sample"),
-        *(
-            Column(f"{label} — {stage}", bars=True, maximum=maximum)
-            for stage in ("Before", "After")
-            for label, maximum in measures
-        ),
+        Column("Stage"),
+        *(Column(label, bars=True, maximum=maximum) for label, maximum in measures),
         Column("Availability"),
     )
+
     rows: list[tuple[Cell, ...]] = []
     details: list[tuple[str, ...]] = []
+
     for sample in cohort:
         label = sample.address.binding.value
         summary = sample.report.summary if sample.report is not None else None
-        rows.append(
+        availability = _availability(sample, summary is not None, "summary")
+
+        for index, (stage, metrics) in enumerate(
             (
-                Cell(label),
-                *_summary_cells(
-                    summary.before_filtering if summary is not None else None
+                (
+                    "Before",
+                    summary.before_filtering if summary is not None else None,
                 ),
-                *_summary_cells(
-                    summary.after_filtering if summary is not None else None
+                (
+                    "After",
+                    summary.after_filtering if summary is not None else None,
                 ),
-                Cell(_availability(sample, summary is not None, "summary")),
             )
-        )
-        if summary is None:
-            details.append((label, "Summary", "Unavailable", "Unavailable"))
-            continue
+        ):
+            rows.append(
+                (
+                    Cell(label, rowspan=2) if index == 0 else Cell("", rowspan=0),
+                    Cell(stage),
+                    *_summary_cells(metrics),
+                    (
+                        Cell(availability, rowspan=2)
+                        if index == 0
+                        else Cell("", rowspan=0)
+                    ),
+                )
+            )
 
         details.extend(
             (
@@ -200,33 +224,28 @@ def overview_html(
                     label,
                     "fastp version",
                     "Metadata",
-                    summary.fastp_version or "Not reported",
+                    (
+                        summary.fastp_version or "Not reported"
+                        if summary is not None
+                        else "Unavailable"
+                    ),
                 ),
-                (label, "Sequencing", "Metadata", summary.sequencing or "Not reported"),
+                (
+                    label,
+                    "Sequencing",
+                    "Metadata",
+                    (
+                        summary.sequencing or "Not reported"
+                        if summary is not None
+                        else "Unavailable"
+                    ),
+                ),
             )
         )
-        for stage, metrics in (
-            ("Before", summary.before_filtering),
-            ("After", summary.after_filtering),
-        ):
-            for measure, value in (
-                ("Q20 bases", metrics.q20_bases),
-                ("Q30 bases", metrics.q30_bases),
-                ("Q20 (%)", metrics.q20_rate * 100),
-                ("Read 2 mean length (bp)", metrics.read2_mean_length),
-            ):
-                details.append(
-                    (
-                        label,
-                        measure,
-                        stage,
-                        str(value) if value is not None else "Not reported",
-                    )
-                )
 
     extra = disclosure_html(
         context,
-        "Additional reported summary measurements",
+        "Additional summary",
         plain_table_html(
             context,
             ("Sample", "Measure", "Stage", "Value"),

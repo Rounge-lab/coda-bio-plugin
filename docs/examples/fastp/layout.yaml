@@ -73,7 +73,7 @@ tabs:
         parameters:
           artifact: "org.example.fastp.{sample.token}"
           dimension: sample
-          max_visible_rows: 2
+          max_visible_rows: 4
           copy_rows: all
           caption: >
             Synthetic filtering outcomes. Variant A reports zero too-long
