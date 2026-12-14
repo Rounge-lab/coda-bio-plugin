@@ -20,7 +20,7 @@ from workflow_coda.components import (
 )
 from workflow_coda.context import RenderContext
 from workflow_coda.core.plugin import _TABLE
-from workflow_coda.errors import ArtifactReadError
+from workflow_coda.errors import ArtifactReadError, ArtifactUnavailableError
 from workflow_coda.icons import IconLibrary, IconSource
 from workflow_coda.manifest import MANIFEST_SCHEMA_VERSION
 from workflow_coda.theme import DEFAULT_THEME_PAIR
@@ -294,7 +294,7 @@ def test_parameter_errors_precede_malformed_artifact_reads(
 
 def test_missing_catalog_requires_explicit_axis(tmp_path: Path) -> None:
     ctx = context(tmp_path, {}, catalog=False)
-    with pytest.raises(ValueError, match="declares no dimension"):
+    with pytest.raises(ArtifactUnavailableError, match="declares no dimension"):
         render(ctx, OVERVIEW)
 
 
