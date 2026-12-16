@@ -233,6 +233,11 @@ Multi-report parameters
      - ``all`` or ``visible``
      - ``all``
      - Copy all matching rows, or only matching rows visible in the viewport.
+   * - ``round_digits``
+     - Non-negative integer or null
+     - Disabled
+     - Decimal places for numeric table text. Omit or set to null to
+       preserve the original representation. Booleans are rejected.
 
 For dimension ``sample``, the artifact template supports:
 

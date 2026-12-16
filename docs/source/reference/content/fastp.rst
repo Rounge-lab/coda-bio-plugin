@@ -262,6 +262,11 @@ Multi-report parameters
      - ``false``
      - Multi-report quality curves only: add A, T, C, and G quality panels
        alongside mean quality.
+   * - ``round_digits``
+     - Non-negative integer or null
+     - Disabled
+     - Decimal places for numeric table text. Omit or set to null to
+       preserve the original representation. Booleans are rejected.
 
 For dimension ``sample``, the artifact template supports:
 

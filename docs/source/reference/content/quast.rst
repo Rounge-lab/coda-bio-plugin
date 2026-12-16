@@ -195,6 +195,11 @@ Report parameters
      - ``all`` or ``visible``
      - ``all``
      - Copy all matching rows, or only matching rows visible in the viewport.
+   * - ``round_digits``
+     - Non-negative integer or null
+     - Disabled
+     - Decimal places for numeric table text. Omit or set to null to
+       preserve the original representation. Booleans are rejected.
 
 Unknown parameters are rejected before artifact access.
 
@@ -236,14 +241,21 @@ Bars show magnitude, not a QC judgment:
 * Other numeric bars use the largest available value in their column.
 * Compound unaligned counts and unknown literal metrics have no bars.
 * Zero values remain visible. An all-zero column has no bars.
-* Cell text and copied values retain the producer's original representation.
+* Cell text and copied values retain the producer's original representation
+  by default. ``round_digits`` optionally formats numeric table text.
+* Rounding does not change the values used for bars or heatmap shading.
+  Compound counts, unknown literal metrics, and unavailable dashes remain
+  unchanged.
 
 Numeric columns containing unavailable values use text sorting because the
 core numeric sorter does not support textual null values.
 
 Tables retain all selected rows and columns. Searching, sorting, copying,
 scrolling, and printing use workflow-coda's core table enhancements.
-Copying uses all matching rows, with no component-specific viewport limit.
+By default, copying includes all matching rows and table viewports are
+unrestricted. ``max_visible_rows`` restricts the viewport without removing
+rows from the HTML; ``copy_rows: visible`` copies only matching rows visible
+in the viewport.
 Magnitude decoration is omitted in print.
 
 Reference-summary component
@@ -277,6 +289,20 @@ Reference-summary parameters
      - String containing visible text
      - None
      - Optional escaped explanatory text.
+   * - ``max_visible_rows``
+     - Strictly positive integer
+     - Unrestricted
+     - Maximum visible body rows in the enhanced table viewport.
+       Booleans are rejected.
+   * - ``copy_rows``
+     - ``all`` or ``visible``
+     - ``all``
+     - Copy all matching rows, or only matching rows visible in the viewport.
+   * - ``round_digits``
+     - Non-negative integer or null
+     - Disabled
+     - Decimal places for numeric table text. Omit or set to null to
+       preserve the original representation. Booleans are rejected.
 
 The component requires ``metric`` directly even if the artifact has a
 verification record. Verification and rendering are independent.
