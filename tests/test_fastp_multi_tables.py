@@ -30,6 +30,7 @@ def spec(
     *,
     maximum: int | None = None,
     copy_rows: str = "all",
+    round_digits: int | None = None,
 ) -> FastpMultiRenderSpec:
     return FastpMultiRenderSpec(
         selection=MultiRenderSpec(
@@ -39,6 +40,7 @@ def spec(
             include_table=False,
             max_visible_rows=maximum,
             copy_rows=copy_rows,
+            round_digits=round_digits,
         ),
         section=None,
     )
@@ -134,3 +136,73 @@ def test_row_width_mismatch(context: RenderContext) -> None:
             ((),),
             spec(),
         )
+
+
+@pytest.mark.parametrize(
+    ("digits", "expected"),
+    [
+        (None, "12.3456"),
+        (0, "12"),
+        (2, "12.35"),
+    ],
+)
+def test_rounding_changes_only_numeric_display(
+    context: RenderContext,
+    digits: int | None,
+    expected: str,
+) -> None:
+    markup = tables.decorated_table_html(
+        context,
+        (
+            tables.Column("Sample"),
+            tables.Column("Rate", bars=True, maximum=100),
+            tables.Column("Reads"),
+            tables.Column("Availability"),
+        ),
+        (
+            (
+                tables.Cell("1.20"),
+                tables.Cell("12.3456", 12.3456),
+                tables.Cell("12345", 12345),
+                tables.Cell("Unavailable"),
+            ),
+        ),
+        spec(round_digits=digits),
+    )
+
+    assert f">{expected}</span>" in markup
+    assert ">1.20</span>" in markup
+    assert ">12345</span>" in markup
+    assert ">Unavailable</span>" in markup
+    assert "width: 12.3456%;" in markup
+
+
+def test_plain_table_forwards_rounding(
+    context: RenderContext,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import Mock
+
+    renderer = Mock(return_value="<table>rounded</table>")
+    monkeypatch.setattr(tables, "table_html", renderer)
+
+    headers = ("Value",)
+    rows = (("12.3456",),)
+
+    markup = tables.plain_table_html(
+        context,
+        headers,
+        rows,
+        spec(round_digits=2),
+    )
+
+    assert markup == "<table>rounded</table>"
+    renderer.assert_called_once_with(
+        context,
+        headers,
+        rows,
+        artifact_type="bio.fastp",
+        max_visible_rows=None,
+        copy_rows="all",
+        round_digits=2,
+    )

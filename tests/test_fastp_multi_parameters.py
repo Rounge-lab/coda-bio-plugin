@@ -51,6 +51,8 @@ def test_explicit_axis_preserves_order_and_defaults() -> None:
     assert spec.max_visible_rows is None
     assert spec.copy_rows == "all"
     store.require.assert_not_called()
+    assert spec.round_digits is None
+    assert spec.selection.round_digits is None
 
 
 def test_curve_parameters() -> None:
@@ -146,6 +148,11 @@ def test_table_only_components_reject_unsupported_parameters(
         ("max_visible_rows", -1),
         ("max_visible_rows", "12"),
         ("copy_rows", "invalid"),
+        ("round_digits", True),
+        ("round_digits", False),
+        ("round_digits", -1),
+        ("round_digits", 2.5),
+        ("round_digits", "2"),
     ],
 )
 def test_invalid_table_policies(
@@ -244,3 +251,20 @@ def test_section_and_stage_are_mutually_exclusive() -> None:
         )
 
     store.require.assert_not_called()
+
+
+@pytest.mark.parametrize("digits", [0, 2])
+def test_round_digits_reaches_wrapper(digits: int) -> None:
+    ctx, store = make_context()
+    values = parameters()
+    values["round_digits"] = digits
+
+    result = parse_multi_parameters(
+        ctx,
+        "test.component",
+        values,
+        supports_table=True,
+    )
+
+    assert result.selection.round_digits == digits
+    assert result.round_digits == digits

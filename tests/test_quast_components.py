@@ -248,6 +248,11 @@ def test_heatmap_malformed_data_preserves_cause() -> None:
         ("copy_rows", "ALL"),
         ("copy_rows", "invalid"),
         ("copy_rows", []),
+        ("round_digits", True),
+        ("round_digits", False),
+        ("round_digits", -1),
+        ("round_digits", 2.5),
+        ("round_digits", "2"),
     ],
 )
 def test_invalid_table_policy_precedes_store_access(

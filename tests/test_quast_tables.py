@@ -203,3 +203,63 @@ def test_summary_transposes_references_into_columns(
     ):
         positions = [row.index(f">{value}</span>") for value in values]
         assert positions == sorted(positions)
+
+
+@pytest.mark.parametrize(
+    ("digits", "expected"),
+    [
+        (None, "25.6789"),
+        (0, "26"),
+        (2, "25.68"),
+    ],
+)
+def test_report_rounding_preserves_magnitude_and_literal_cells(
+    context: RenderContext,
+    digits: int | None,
+    expected: str,
+) -> None:
+    report = parse_quast(
+        "Assembly\t1.20\n"
+        "GC (%)\t25.6789\n"
+        "# contigs\t10\n"
+        "# unaligned contigs\t933 + 18 part\n"
+    )
+
+    markup = tables.report_table_html(
+        context,
+        report,
+        report.rows,
+        policy=TablePolicy(round_digits=digits),
+    )
+
+    assert f">{expected}</span>" in markup
+    assert ">1.20</span>" in markup
+    assert ">10</span>" in markup
+    assert ">933 + 18 part</span>" in markup
+    assert "width: 25.6789%;" in markup
+
+
+def test_summary_rounding_preserves_heatmap_opacity(
+    context: RenderContext,
+) -> None:
+    report = parse_quast(
+        "Assemblies\tA\nReference\t25.6789\n",
+        format="bio.quast_summary",
+        metric="genome_fraction",
+    )
+
+    original = tables.summary_table_html(context, report)
+    rounded = tables.summary_table_html(
+        context,
+        report,
+        policy=TablePolicy(round_digits=2),
+    )
+
+    assert ">25.6789</span>" in original
+    assert ">25.68</span>" in rounded
+
+    # The only changed markup should be the displayed numeric text.
+    assert rounded == original.replace(
+        ">25.6789</span>",
+        ">25.68</span>",
+    )

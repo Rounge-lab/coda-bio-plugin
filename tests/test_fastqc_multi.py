@@ -228,6 +228,7 @@ def test_catalog_expansion_and_defaults(tmp_path: Path, placeholder: str) -> Non
     ]
     assert spec.max_visible_rows is None
     assert spec.copy_rows == "all"
+    assert spec.round_digits is None
 
 
 def test_explicit_axis_preserves_selection_order(tmp_path: Path) -> None:
@@ -282,6 +283,11 @@ def test_explicit_axis_without_catalog_and_value_expansion(
         {"copy_rows": None},
         {"copy_rows": True},
         {"copy_rows": "VISIBLE"},
+        {"round_digits": True},
+        {"round_digits": False},
+        {"round_digits": -1},
+        {"round_digits": 2.5},
+        {"round_digits": "2"},
     ],
 )
 def test_parameter_errors_precede_malformed_artifact_reads(
@@ -578,3 +584,50 @@ def test_adapter_missing_columns_and_bins_remain_blank(
     assert figure.layout.xaxis3.title.text == "Position"
     assert figure.layout.annotations[2].y > figure.layout.yaxis3.domain[1]
     assert "annotations[2].font.color" in binding.dark.layout
+
+
+@pytest.mark.parametrize(
+    ("digits", "expected"),
+    [
+        (None, "45.6789"),
+        (0, "46"),
+        (2, "45.68"),
+    ],
+)
+def test_basic_statistics_rounding_preserves_bars_and_text(
+    tmp_path: Path,
+    digits: int | None,
+    expected: str,
+) -> None:
+    text = report(
+        "Basic Statistics",
+        "#Measure\tValue\n"
+        "Total Sequences\t100\n"
+        "Sequences flagged as poor quality\t0\n"
+        "Sequence length\t100-150\n"
+        "%GC\t45.6789\n",
+    )
+    ctx = context(tmp_path, {"a": text})
+    extra = {} if digits is None else {"round_digits": digits}
+
+    result = render(ctx, BASIC, **extra)
+
+    assert result.html is not None
+    page = result.html
+    assert f">{expected}</span>" in page
+    assert ">100</span>" in page
+    assert ">100-150</span>" in page
+    assert "Sample A" in page
+    assert "width: 45.6789%;" in page
+
+
+def test_overview_rounding_preserves_version_text(tmp_path: Path) -> None:
+    ctx = context(
+        tmp_path,
+        {"a": report("Basic Statistics", "")},
+    )
+
+    result = render(ctx, OVERVIEW, round_digits=0)
+
+    assert result.html is not None
+    assert ">0.11.9</span>" in result.html
