@@ -8,6 +8,7 @@ from workflow_coda.context import RenderContext
 from workflow_coda.core.table import _controls_bar, _sort_icons_html
 from workflow_coda.errors import ArtifactReadError
 
+from ..shared.numbers import format_table_value
 from .multi_parameters import MultiRenderSpec
 from .multi_rendering import SampleModule, SampleReport
 from .parser import MODULE_NAMES, FastqcModule
@@ -46,8 +47,13 @@ def _cell_html(
     maximum: float,
     series_index: int,
     bars: bool,
+    round_digits: int | None = None,
 ) -> str:
-    text = html.escape(cell.text)
+    text = html.escape(
+        format_table_value(cell.text, round_digits)
+        if cell.number is not None
+        else cell.text
+    )
     decoration = ""
     icon = ""
     if cell.status is not None:
@@ -139,6 +145,7 @@ def decorated_table_html(
                 maximum=maxima[index],
                 series_index=(index if bar_series_index is None else bar_series_index),
                 bars=columns[index].bars,
+                round_digits=spec.round_digits,
             )
             for index, cell in enumerate(row)
         )

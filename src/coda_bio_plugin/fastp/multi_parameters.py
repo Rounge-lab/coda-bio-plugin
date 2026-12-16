@@ -44,6 +44,10 @@ class FastpMultiRenderSpec:
     def copy_rows(self) -> str:
         return self.selection.copy_rows
 
+    @property
+    def round_digits(self) -> int | None:
+        return self.selection.round_digits
+
 
 def parse_multi_parameters(
     context: RenderContext,

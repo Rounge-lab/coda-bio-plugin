@@ -14,10 +14,11 @@ _TABLE_PARAMETERS: Final[frozenset[str]] = _PARAMETERS | {"include_table"}
 
 @dataclass(frozen=True, slots=True)
 class TablePolicy:
-    """Core table viewport and copy policies."""
+    """Core table viewport, copy, and numeric presentation policies."""
 
     max_visible_rows: int | None = None
     copy_rows: Literal["all", "visible"] = "all"
+    round_digits: int | None = None
 
 
 def parse_table_policy(
@@ -42,9 +43,20 @@ def parse_table_policy(
         )
 
     assert maximum is None or isinstance(maximum, int)
+    round_digits = parameters.get("round_digits")
+    if round_digits is not None and (
+        isinstance(round_digits, bool)
+        or not isinstance(round_digits, int)
+        or round_digits < 0
+    ):
+        raise ValueError(
+            f"{component_id}: parameter 'round_digits' must be a "
+            f"non-negative integer or None, got {round_digits!r}"
+        )
     return TablePolicy(
         max_visible_rows=maximum,
         copy_rows="visible" if copy_rows == "visible" else "all",
+        round_digits=round_digits,
     )
 
 

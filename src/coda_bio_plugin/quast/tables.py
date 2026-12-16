@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from workflow_coda.context import RenderContext
 from workflow_coda.core.table import _controls_bar, _sort_icons_html
 
+from ..shared.numbers import format_table_value
 from ..shared.rendering import TablePolicy
 from .parser import QuastCell, QuastReport, QuastRow, metric_kind
 
@@ -52,8 +53,12 @@ def _cell_html(
     maximum: int | float,
     index: int,
     heatmap: bool,
+    round_digits: int | None = None,
 ) -> str:
     number = _number(cell)
+    text = (
+        format_table_value(cell.text, round_digits) if number is not None else cell.text
+    )
     decoration = ""
     if number is not None and maximum > 0:
         fraction = min(1.0, max(0.0, number / maximum))
@@ -73,7 +78,7 @@ def _cell_html(
     return (
         '<td class="coda-bio-quast__cell">'
         f'{decoration}<span class="coda-bio-quast__value">'
-        f"{html.escape(cell.text)}</span></td>"
+        f"{html.escape(text)}</span></td>"
     )
 
 
@@ -122,6 +127,7 @@ def decorated_table_html(
                 maximum=maxima[index],
                 index=0 if heatmap else index,
                 heatmap=heatmap,
+                round_digits=policy.round_digits,
             )
             for index, cell in enumerate(row)
         )

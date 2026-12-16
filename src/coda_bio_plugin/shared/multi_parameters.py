@@ -8,7 +8,6 @@ from typing import Final
 from pydantic import TypeAdapter, ValidationError
 from workflow_coda.components import ComponentParameters
 from workflow_coda.context import RenderContext
-from workflow_coda.core.table import _copy_rows_from, _max_visible_rows_from
 from workflow_coda.errors import ArtifactUnavailableError
 from workflow_coda.manifest.dimensions import (
     DimensionAxis,
@@ -17,7 +16,7 @@ from workflow_coda.manifest.dimensions import (
 )
 from workflow_coda.manifest.types import ArtifactType
 
-from .rendering import parse_parameters
+from .rendering import parse_parameters, parse_table_policy
 
 _DIMENSION_ADAPTER: Final = TypeAdapter(DimensionName)
 _AXIS_ADAPTER: Final = TypeAdapter(DimensionAxis)
@@ -42,6 +41,7 @@ class MultiRenderSpec:
     include_table: bool
     max_visible_rows: int | None
     copy_rows: str
+    round_digits: int | None = None
 
 
 def _dimension(
@@ -177,16 +177,13 @@ def parse_multi_parameters(
         parameters,
         supports_table=supports_table,
         extra_parameters=(
-            frozenset({"dimension", "axis", "max_visible_rows", "copy_rows"})
+            frozenset(
+                {"dimension", "axis", "max_visible_rows", "copy_rows", "round_digits"}
+            )
             | extra_parameters
         ),
     )
-    try:
-        max_visible_rows = _max_visible_rows_from(parameters)
-        copy_rows = _copy_rows_from(parameters)
-    except ValueError as exc:
-        message = str(exc).removeprefix("core.table: ")
-        raise ValueError(f"{component_id}: {message}") from exc
+    policy = parse_table_policy(component_id, parameters)
 
     dimension = _dimension(component_id, parameters)
     pattern = _template_pattern(
@@ -213,6 +210,7 @@ def parse_multi_parameters(
         samples=samples,
         caption=common.caption,
         include_table=common.include_table,
-        max_visible_rows=max_visible_rows,
-        copy_rows=copy_rows,
+        max_visible_rows=policy.max_visible_rows,
+        copy_rows=policy.copy_rows,
+        round_digits=policy.round_digits,
     )

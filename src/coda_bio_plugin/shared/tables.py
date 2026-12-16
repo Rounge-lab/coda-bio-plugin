@@ -12,6 +12,8 @@ from workflow_coda.core.table import (
     _TableSpec,
 )
 
+from .numbers import format_table_value
+
 
 def table_html(
     context: RenderContext,
@@ -21,12 +23,21 @@ def table_html(
     artifact_type: str,
     max_visible_rows: int | None = None,
     copy_rows: str = "all",
+    round_digits: int | None = None,
 ) -> str:
-    """Preserve every supplied cell, with optional core viewport policy."""
+    """Render complete rows with optional viewport and numeric formatting."""
     if not headers:
         return ""
 
-    rendered = _RenderedTable(labels=headers, rows=rows)
+    display_rows = (
+        rows
+        if round_digits is None
+        else tuple(
+            tuple(format_table_value(cell, round_digits) for cell in row)
+            for row in rows
+        )
+    )
+    rendered = _RenderedTable(labels=headers, rows=display_rows)
     spec = _TableSpec(
         artifact_type=artifact_type,
         sep="\t",

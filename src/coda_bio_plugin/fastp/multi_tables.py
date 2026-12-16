@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from workflow_coda.context import RenderContext
 from workflow_coda.core.table import _controls_bar, _sort_icons_html
 
+from ..shared.numbers import format_table_value
 from ..shared.rendering import disclosure_html
 from ..shared.tables import table_html
 from .multi_parameters import FastpMultiRenderSpec
@@ -96,10 +97,15 @@ def decorated_table_html(
             )
 
         span = f' rowspan="{cell.rowspan}"' if cell.rowspan > 1 else ""
+        text = (
+            format_table_value(cell.text, spec.round_digits)
+            if cell.number is not None
+            else cell.text
+        )
         return (
             f'<td class="coda-bio-fastp-multi__cell"{span}>'
             f'{decoration}<span class="coda-bio-fastp-multi__value">'
-            f"{html.escape(cell.text)}</span></td>"
+            f"{html.escape(text)}</span></td>"
         )
 
     body = "".join(
@@ -142,6 +148,7 @@ def plain_table_html(
         artifact_type="bio.fastp",
         max_visible_rows=spec.max_visible_rows,
         copy_rows=spec.copy_rows,
+        round_digits=spec.round_digits,
     )
 
 
