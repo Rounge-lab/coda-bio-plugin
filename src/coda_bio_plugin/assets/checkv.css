@@ -38,3 +38,57 @@ html[data-theme="dark"] .coda-bio-checkv__quality-header {
         box-shadow: none;
     }
 }
+
+.coda-bio-checkv__stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0 0 1rem;
+}
+
+.coda-bio-checkv__stat {
+    min-width: 0;
+    background: var(--coda-surface);
+    border: 1px solid var(--coda-border);
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+}
+
+.coda-bio-checkv__stat-title {
+    font-family: var(--coda-font-heading);
+    font-size: 1.1rem;
+    margin: 0 0 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+.coda-bio-checkv__stat-value {
+    margin: 0;
+    font-family: var(--coda-font-heading);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 80rem) {
+    .coda-bio-checkv__stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 48rem) {
+    .coda-bio-checkv__stats {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media print {
+    .coda-bio-checkv__stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .coda-bio-checkv__stat {
+        break-inside: avoid;
+    }
+}

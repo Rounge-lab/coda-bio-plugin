@@ -24,9 +24,6 @@ tabs:
       - id: bio.checkv_length_by_quality
         parameters:
           artifact: org.example.checkv
-          include_table: true
-          max_visible_rows: 12
-          copy_rows: all
           caption: >-
             Default box plot of contig lengths. Omitting group_by is
             equivalent to group_by: none.
@@ -85,8 +82,6 @@ tabs:
         parameters:
           artifact: org.example.checkv
           length_field: proviral_length
-          include_table: true
-          max_visible_rows: 12
           caption: >-
             Only available proviral lengths contribute to this chart.
             The disclosure retains the complete source table.

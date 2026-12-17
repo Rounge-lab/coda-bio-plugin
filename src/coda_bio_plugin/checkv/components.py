@@ -98,7 +98,7 @@ def _spec(
     chart: bool = False,
     length: bool = False,
 ) -> CheckvSpec:
-    extra = _TABLE_PARAMETERS
+    extra = frozenset() if length else _TABLE_PARAMETERS
     if chart:
         extra |= {"group_by"}
     if length:
@@ -106,10 +106,12 @@ def _spec(
     common = parse_parameters(
         component_id,
         parameters,
-        supports_table=chart,
+        supports_table=chart and not length,
         extra_parameters=extra,
     )
-    policy = parse_table_policy(component_id, parameters)
+    policy = (
+        parse_table_policy(component_id, parameters) if not length else TablePolicy()
+    )
 
     group_by: GroupBy = "none"
     kind: PlotKind = "box"
@@ -179,7 +181,8 @@ def _wrap(body: str, spec: CheckvSpec) -> str:
     )
 
 
-def _metadata_html(report: CheckvReport) -> str:
+def _overview_stats_html(report: CheckvReport) -> str:
+    """Render derived headline statistics as unstatused KPI-style tiles."""
     total_length = sum(
         report.cell(row, "contig_length").number or 0 for row in report.rows
     )
@@ -203,9 +206,15 @@ def _metadata_html(report: CheckvReport) -> str:
         ),
     )
     return (
-        '<dl class="coda-bio__metadata">'
+        '<dl class="coda-bio-checkv__stats">'
         + "".join(
-            f"<dt>{html.escape(label)}</dt><dd>{value}</dd>" for label, value in items
+            '<div class="coda-bio-checkv__stat">'
+            f'<dt class="coda-bio-checkv__stat-title">'
+            f"{html.escape(label)}</dt>"
+            f'<dd class="coda-bio-checkv__stat-value">'
+            f"{html.escape(str(value))}</dd>"
+            "</div>"
+            for label, value in items
         )
         + "</dl>"
     )
@@ -226,7 +235,7 @@ def _render_table_component(
 
     if view == "overview":
         body = (
-            _metadata_html(report)
+            _overview_stats_html(report)
             + quality_table_html(context, report, spec.policy)
             + _paragraph(
                 _COLOR_EXPLANATION + " Count bars share the largest category count; "
@@ -315,7 +324,7 @@ def _render_chart(
         + (f"{spec.length_field}." if length else "completeness or contamination.")
     )
     disclosure = ""
-    if spec.common.include_table:
+    if not length and spec.common.include_table:
         disclosure = disclosure_html(
             context,
             "Complete source data",
