@@ -16,6 +16,7 @@ from workflow_coda.errors import ArtifactUnavailableError
 from ..shared.component_assets import BIO_TABLE_JS
 from ..shared.rendering import disclosure_html
 from .cohort import (
+    SampleReport,
     pooled_data,
     read_cohort,
     unavailable_message,
@@ -37,7 +38,6 @@ from .figures import (
 )
 from .multi_figures import build_percentages
 from .multi_tables import (
-    availability_html,
     counts_table_html,
     source_table_html,
 )
@@ -51,6 +51,17 @@ _PERCENTAGE_EXPLANATION: Final[str] = (
     "Percentages use all sequence records within each sample. Empty "
     "artifacts have undefined percentages and are omitted from the chart."
 )
+
+
+def _availability_notice(samples: tuple[SampleReport, ...]) -> str:
+    included = sum(sample.report is not None for sample in samples)
+    body = _paragraph(f"Included {included} of {len(samples)} selected samples.")
+    missing = [
+        sample.address.binding.value for sample in samples if sample.report is None
+    ]
+    if missing:
+        body += _paragraph("Unavailable samples omitted: " + ", ".join(missing) + ".")
+    return body
 
 
 def _render_multi(
@@ -75,9 +86,7 @@ def _render_multi(
     dimension = parameters["dimension"]
     assert isinstance(dimension, str)
     included = sum(sample.report is not None for sample in samples)
-    availability = _paragraph(
-        f"Included {included} of {len(samples)} selected samples."
-    ) + availability_html(context, samples, spec.policy, dimension)
+    availability = _availability_notice(samples)
 
     if view == "source":
         body = (
@@ -221,7 +230,7 @@ def render_pooled_chart(
                 f"{len(sample.report.rows) - included} lack required values."
             )
         )
-    prefix = availability_html(context, samples, spec.policy, dimension)
+    prefix = _availability_notice(samples)
     notice = _paragraph(
         f"Plotted {included_total} of {len(data.rows)} pooled sequence records."
     ) + "".join(notices)

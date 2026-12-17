@@ -29,22 +29,24 @@ class Column:
     bars: bool = False
     maximum: int | float | None = None
     token: str | None = None
+    series_index: int | None = None
 
 
 def _palette_style(context: RenderContext, columns: tuple[Column, ...]) -> str:
     declarations: list[str] = []
     for index, column in enumerate(columns):
+        series_index = column.series_index if column.series_index is not None else index
         light = context.theme.light
         dark = context.theme.dark
         light_color = (
             light.colors[column.token]
             if column.token is not None
-            else light.series[index % len(light.series)]
+            else light.series[series_index % len(light.series)]
         )
         dark_color = (
             dark.colors[column.token]
             if column.token is not None
-            else dark.series[index % len(dark.series)]
+            else dark.series[series_index % len(dark.series)]
         )
         declarations.extend(
             (

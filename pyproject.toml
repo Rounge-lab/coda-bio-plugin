@@ -151,7 +151,8 @@ test = { depends-on = ["lint", "typecheck", "pytest"] }
 docs-preview-dir = "python -c \"from pathlib import Path; Path('docs/source/_static/previews').mkdir(parents=True, exist_ok=True)\""
 
 docs-checkv-verify = { cmd = "workflow-coda verify verified-manifest.json quality_summary.tsv --id checkv --type org.example.checkv --format bio.checkv_quality_summary --schema-version 1.0 --producer-name \"CheckV example\" --producer-version 1.0", cwd = "docs/examples/checkv" }
-docs-preview-checkv = { cmd = "workflow-coda build docs/examples/checkv/verified-manifest.json docs/examples/checkv/layout.yaml -o docs/source/_static/previews/checkv.html", depends-on = ["docs-preview-dir", "docs-checkv-verify"] }
+docs-checkv-multi-prepare = { cmd = "python docs/examples/checkv/prepare_multi_preview.py", depends-on = ["docs-checkv-verify"] }
+docs-preview-checkv = { cmd = "workflow-coda build docs/examples/checkv/verified-manifest.json docs/examples/checkv/layout.yaml -o docs/source/_static/previews/checkv.html", depends-on = ["docs-preview-dir", "docs-checkv-multi-prepare"] }
 
 docs-fastqc-verify = { cmd = "workflow-coda verify verified-manifest.json fastqc_data.txt --id fastqc --type org.example.fastqc --format bio.fastqc --schema-version 1.0 --producer-name \"FastQC example\" --producer-version 1.0", cwd = "docs/examples/fastqc" }
 docs-fastqc-multi-prepare = { cmd = "python docs/examples/fastqc/prepare_multi_preview.py", depends-on = ["docs-fastqc-verify"] }

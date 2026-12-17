@@ -54,29 +54,46 @@ def build_percentages(
 
         figure.add_trace(
             go.Bar(
-                x=labels,
-                y=percentages,
+                x=percentages,
+                y=labels,
+                orientation="h",
                 name=html.escape(label),
                 marker={"color": color(pair.light, index, category)},
                 customdata=customdata,
                 hovertemplate=(
-                    "Sample: %{x}<br>"
+                    "Sample: %{y}<br>"
                     f"{html.escape(label)}<br>"
                     "Sequence count: %{customdata[0]}<br>"
                     "Total sequences: %{customdata[1]}<br>"
-                    "Percentage: %{y:.2f}%<extra></extra>"
+                    "Percentage: %{x:.2f}%<extra></extra>"
                 ),
             )
         )
 
-    style_figure(figure, pair.light, dimension, "Percentage of sequences")
-    figure.update_layout(barmode="stack")
+    style_figure(
+        figure,
+        pair.light,
+        "Percentage of sequences",
+        dimension,
+    )
+    figure.update_layout(
+        barmode="stack",
+        bargap=0.08,
+        height=150 + 32 * len(plotted),
+        margin={"l": 20, "r": 20, "t": 20, "b": 60},
+    )
     figure.update_xaxes(
+        type="linear",
+        range=[0, 100],
+    )
+    figure.update_yaxes(
         type="category",
         categoryorder="array",
         categoryarray=[
             html.escape(sample.address.binding.value) for sample, _counts in plotted
         ],
+        autorange="reversed",
+        automargin=True,
     )
     figure.update_yaxes(range=[0, 100])
 

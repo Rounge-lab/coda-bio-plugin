@@ -10,33 +10,6 @@ from .parser import NUMERIC_COLUMNS, QUALITY_ORDER, QUALITY_TOKENS, CheckvCell
 from .tables import Column, decorated_table_html
 
 
-def availability_html(
-    context: RenderContext,
-    samples: tuple[SampleReport, ...],
-    policy: TablePolicy,
-    dimension: str,
-) -> str:
-    rows = tuple(
-        (
-            CheckvCell(sample.address.binding.value),
-            CheckvCell(
-                (sample.unavailable or "Artifact unavailable")
-                if sample.report is None
-                else (
-                    "Available" if sample.report.rows else "Available; no sequence rows"
-                )
-            ),
-        )
-        for sample in samples
-    )
-    return decorated_table_html(
-        context,
-        (Column(dimension), Column("Availability")),
-        rows,
-        policy=policy,
-    )
-
-
 def count_data(
     samples: tuple[SampleReport, ...],
     *,
@@ -82,7 +55,7 @@ def counts_table_html(
             )
             for category in categories
         ),
-        Column("Total sequences", bars=True),
+        Column("Total sequences", bars=True, series_index=0),
     )
     rows = tuple(
         (
@@ -100,6 +73,7 @@ def counts_table_html(
             ),
         )
         for sample, sample_counts in zip(samples, counts, strict=True)
+        if sample.report is not None
     )
     return decorated_table_html(context, columns, rows, policy=policy)
 
