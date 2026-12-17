@@ -2,7 +2,10 @@
 
 import html
 from dataclasses import dataclass, replace
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from .cohort import FigureData
 
 from workflow_coda.components import (
     ComponentChrome,
@@ -97,18 +100,26 @@ def _spec(
     *,
     chart: bool = False,
     length: bool = False,
+    multi: bool = False,
 ) -> CheckvSpec:
     extra = frozenset() if length else _TABLE_PARAMETERS
     if chart:
         extra |= {"group_by"}
     if length:
         extra |= {"kind", "length_field"}
+    if multi:
+        extra |= {"dimension", "axis"}
     common = parse_parameters(
         component_id,
         parameters,
         supports_table=chart and not length,
         extra_parameters=extra,
     )
+    if not multi and ("{" in common.artifact_type or "}" in common.artifact_type):
+        raise ValueError(
+            f"{component_id}: artifact placeholders require an explicit "
+            "'dimension' parameter"
+        )
     policy = (
         parse_table_policy(component_id, parameters) if not length else TablePolicy()
     )
@@ -181,12 +192,16 @@ def _wrap(body: str, spec: CheckvSpec) -> str:
     )
 
 
-def _overview_stats_html(report: CheckvReport) -> str:
+def _overview_stats_html(
+    report: FigureData,
+    *,
+    samples_included: int | None = None,
+) -> str:
     """Render derived headline statistics as unstatused KPI-style tiles."""
     total_length = sum(
         report.cell(row, "contig_length").number or 0 for row in report.rows
     )
-    items = (
+    items: tuple[tuple[str, int | float], ...] = (
         ("Total sequences", len(report.rows)),
         ("Total contig length (bp)", total_length),
         (
@@ -205,6 +220,8 @@ def _overview_stats_html(report: CheckvReport) -> str:
             sum(bool(report.cell(row, "warnings").text.strip()) for row in report.rows),
         ),
     )
+    if samples_included is not None:
+        items = (("Samples included", samples_included), *items)
     return (
         '<dl class="coda-bio-checkv__stats">'
         + "".join(
@@ -307,6 +324,14 @@ def _render_chart(
         if length
         else "bio.checkv_completeness_contamination"
     )
+    if "dimension" in parameters:
+        # Lazy import avoids a cycle with the shared CheckV renderer helpers.
+        from .multi_components import render_pooled_chart
+
+        return render_pooled_chart(context, parameters, length=length)
+
+    if "axis" in parameters:
+        raise ValueError(f"{component_id}: parameter 'axis' requires 'dimension'")
     spec = _spec(component_id, parameters, chart=True, length=length)
     try:
         report = _read(context, component_id, spec)

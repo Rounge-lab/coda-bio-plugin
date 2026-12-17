@@ -1,7 +1,10 @@
 """Plotly figures using validated CheckV observations and supplied judgments."""
 
 import html
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from .cohort import FigureData
 
 from workflow_coda.theme import Theme, ThemePair
 
@@ -12,19 +15,23 @@ from ..shared.figures import (
     plotly,
     style_figure,
 )
-from .parser import QUALITY_ORDER, QUALITY_TOKENS, CheckvReport, CheckvRow
+from .parser import QUALITY_ORDER, QUALITY_TOKENS, CheckvRow
 
 type GroupBy = Literal["none", "provirus"]
 type PlotKind = Literal["box", "violin"]
 type LengthField = Literal["contig_length", "proviral_length"]
 
 
-def _text(report: CheckvReport, row: CheckvRow, column: str) -> str:
+def _text(report: FigureData, row: CheckvRow, column: str) -> str:
     return html.escape(report.cell(row, column).text)
 
 
-def _hover_data(report: CheckvReport, row: CheckvRow) -> list[str]:
-    return [
+def _hover_data(
+    report: FigureData,
+    row: CheckvRow,
+    sample_labels: dict[int, str] | None = None,
+) -> list[str]:
+    values = [
         _text(report, row, column)
         for column in (
             "contig_id",
@@ -38,6 +45,9 @@ def _hover_data(report: CheckvReport, row: CheckvRow) -> list[str]:
             "warnings",
         )
     ]
+    if sample_labels is not None:
+        values.append(html.escape(sample_labels[id(row)]))
+    return values
 
 
 _HOVER = (
@@ -51,6 +61,7 @@ _HOVER = (
     "Contamination (%): %{customdata[7]}<br>"
     "Warnings: %{customdata[8]}<extra></extra>"
 )
+_SAMPLE_HOVER = "Sample: %{customdata[9]}<br>" + _HOVER
 
 
 def _distribution_updates(
@@ -75,11 +86,12 @@ def _distribution_updates(
 
 def build_length_by_quality(
     pair: ThemePair,
-    report: CheckvReport,
+    report: FigureData,
     *,
     kind: PlotKind,
     group_by: GroupBy,
     length_field: LengthField,
+    sample_labels: dict[int, str] | None = None,
 ) -> FigureResult:
     """Build distributions without dropping outliers or inventing groups."""
     go = plotly(subject="CheckV")
@@ -121,8 +133,10 @@ def build_length_by_quality(
                 "showlegend": not any(trace.name == name for trace in figure.data),
                 "marker": {"color": color, "size": 4},
                 "line": {"color": color},
-                "customdata": [_hover_data(report, row) for row in rows],
-                "hovertemplate": _HOVER,
+                "customdata": [_hover_data(report, row, sample_labels) for row in rows],
+                "hovertemplate": (
+                    _SAMPLE_HOVER if sample_labels is not None else _HOVER
+                ),
             }
             if kind == "box":
                 figure.add_trace(
@@ -196,9 +210,10 @@ def build_length_by_quality(
 
 def build_completeness_contamination(
     pair: ThemePair,
-    report: CheckvReport,
+    report: FigureData,
     *,
     group_by: GroupBy,
+    sample_labels: dict[int, str] | None = None,
 ) -> FigureResult:
     """Color by quality and optionally distinguish provirus marker symbols."""
     go = plotly(subject="CheckV")
@@ -236,8 +251,12 @@ def build_completeness_contamination(
                         "size": 7,
                         "opacity": 0.8,
                     },
-                    customdata=[_hover_data(report, row) for row in rows],
-                    hovertemplate=_HOVER,
+                    customdata=[
+                        _hover_data(report, row, sample_labels) for row in rows
+                    ],
+                    hovertemplate=(
+                        _SAMPLE_HOVER if sample_labels is not None else _HOVER
+                    ),
                 )
             )
             tokens.append(token)

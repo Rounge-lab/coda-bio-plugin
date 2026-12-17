@@ -32,7 +32,7 @@ class Column:
 
 
 def _palette_style(context: RenderContext, columns: tuple[Column, ...]) -> str:
-    declarations = []
+    declarations: list[str] = []
     for index, column in enumerate(columns):
         light = context.theme.light
         dark = context.theme.dark
