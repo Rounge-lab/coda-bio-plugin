@@ -1,0 +1,108 @@
+schema_version: "0.5.0"
+title: CheckV component preview
+theme:
+  light: crcbiome-light
+  dark: crcbiome-dark
+
+tabs:
+  - title: CheckV
+    components:
+      - id: bio.checkv_overview
+        parameters:
+          artifact: org.example.checkv
+          round_digits: 2
+          caption: >-
+            Quality categories are supplied by CheckV. Their colors do not
+            represent artifact verification outcomes. Not-determined uses
+            the muted theme color.
+
+      - id: bio.checkv_completeness_methods
+        parameters:
+          artifact: org.example.checkv
+          round_digits: 2
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          include_table: true
+          max_visible_rows: 12
+          copy_rows: all
+          caption: >-
+            Default box plot of contig lengths. Omitting group_by is
+            equivalent to group_by: none.
+
+      - id: bio.checkv_completeness_contamination
+        parameters:
+          artifact: org.example.checkv
+          include_table: true
+          max_visible_rows: 12
+          copy_rows: all
+          caption: >-
+            Color represents reported CheckV quality. With group_by omitted,
+            all points use the same marker symbol. Rows with unavailable
+            plotted estimates are excluded from the chart, not the source table.
+
+      - id: bio.checkv_quality_summary
+        parameters:
+          artifact: org.example.checkv
+          max_visible_rows: 20
+          copy_rows: all
+          caption: >-
+            Complete source results in artifact row and column order.
+            Cell bars indicate numeric magnitude, not biological acceptance.
+            Original numeric text is retained because round_digits is omitted.
+
+  - title: Chart options
+    components:
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          group_by: none
+          kind: box
+          caption: >-
+            Explicit group_by: none should produce the same observations
+            and grouping as the default chart.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          group_by: provirus
+          kind: box
+          caption: >-
+            Contig lengths grouped by CheckV's native reported provirus
+            Yes/No field. No contig-ID heuristics are used.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          group_by: provirus
+          kind: violin
+          caption: >-
+            Violin presentation of the same contig-length observations,
+            grouped by reported provirus status.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          length_field: proviral_length
+          include_table: true
+          max_visible_rows: 12
+          caption: >-
+            Only available proviral lengths contribute to this chart.
+            The disclosure retains the complete source table.
+
+      - id: bio.checkv_completeness_contamination
+        parameters:
+          artifact: org.example.checkv
+          group_by: none
+          caption: >-
+            Explicit group_by: none uses a uniform marker symbol, matching
+            the omitted-parameter behavior.
+
+      - id: bio.checkv_completeness_contamination
+        parameters:
+          artifact: org.example.checkv
+          group_by: provirus
+          caption: >-
+            Marker symbols distinguish reported provirus Yes/No.
+            Color continues to represent reported CheckV quality.
