@@ -1,0 +1,40 @@
+.coda-bio-checkv__cell {
+    position: relative;
+    isolation: isolate;
+}
+
+.coda-bio-checkv__value {
+    position: relative;
+    z-index: 1;
+}
+
+.coda-bio-checkv__bar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--checkv-cell-light);
+    opacity: 0.2;
+}
+
+.coda-bio-checkv__quality-header {
+    box-shadow: inset 0 -3px 0 var(--checkv-cell-light);
+}
+
+html[data-theme="dark"] .coda-bio-checkv__bar {
+    background: var(--checkv-cell-dark);
+}
+
+html[data-theme="dark"] .coda-bio-checkv__quality-header {
+    box-shadow: inset 0 -3px 0 var(--checkv-cell-dark);
+}
+
+@media print {
+    .coda-bio-checkv__bar {
+        display: none;
+    }
+
+    .coda-bio-checkv__quality-header {
+        box-shadow: none;
+    }
+}
