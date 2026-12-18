@@ -7,6 +7,7 @@ coda-bio-plugin.
 .. toctree::
    :maxdepth: 1
 
+   content/checkv
    content/fastp
    content/fastqc
    content/quast

@@ -44,6 +44,7 @@ copybutton_prompt_text = r">>> |\$ "
 copybutton_prompt_is_regexp = True
 
 # -- Styling
+html_logo = "_static/coda-bio-emblem.svg"
 html_theme_options = {
     "logo_only": False,
 }
