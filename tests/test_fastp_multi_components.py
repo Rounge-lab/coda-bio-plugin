@@ -417,3 +417,73 @@ def test_read_statistics_explicit_section(
     assert selected[0].section is not None
     assert selected[1].section is None
     assert selected[1].unavailable == "Artifact unavailable"
+
+
+def test_overview_repeats_identity_and_availability_in_complete_rows(
+    setup: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+
+    from coda_bio_plugin.fastp.parser import FastpSummary, FastpSummaryMetrics
+
+    metrics = FastpSummaryMetrics(
+        total_reads=10,
+        total_bases=100,
+        q20_bases=90,
+        q30_bases=80,
+        q20_rate=0.9,
+        q30_rate=0.8,
+        read1_mean_length=10,
+        gc_content=0.5,
+    )
+
+    original = sample({})
+    assert original.report is not None
+    selected = cast(
+        SampleReport,
+        SimpleNamespace(
+            address=original.address,
+            report=replace(
+                original.report,
+                summary=FastpSummary(metrics, metrics),
+            ),
+            unavailable=None,
+        ),
+    )
+
+    spec, _ = setup.return_value
+    setup.return_value = (spec, (selected, sample(None, "B")))
+
+    builder = Mock(return_value="<table>Overview</table>")
+    monkeypatch.setattr(
+        components.multi_tables,
+        "decorated_table_html",
+        builder,
+    )
+    monkeypatch.setattr(
+        components.multi_tables,
+        "disclosure_html",
+        lambda context, title, body, **kwargs: f"<details>{body}</details>",
+    )
+
+    result = render("bio.fastp_multi_overview")
+    assert result.html is not None
+    builder.assert_called_once()
+
+    columns, rows = builder.call_args.args[1:3]
+    assert len(rows) == 4
+    assert all(len(row) == len(columns) for row in rows)
+    assert [row[0].text for row in rows] == ["A", "A", "B", "B"]
+    assert [row[1].text for row in rows] == [
+        "Before",
+        "After",
+        "Before",
+        "After",
+    ]
+    assert rows[0][-1].text == rows[1][-1].text == "Available"
+    assert rows[2][-1].text == rows[3][-1].text == "Artifact unavailable"
+
+    assert columns[0].force_text
+    assert columns[1].force_text
+    assert columns[-1].force_text

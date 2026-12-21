@@ -1,13 +1,20 @@
-"""Complete QUAST tables with presentation-only magnitude decoration."""
+"""Complete QUAST tables using core's public magnitude renderer."""
 
-import html
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 
 from workflow_coda.context import RenderContext
-from workflow_coda.core.table import _controls_bar, _sort_icons_html
+from workflow_coda.core.table_decoration import TableDecoration
+from workflow_coda.core.table_parameters import TableValuePolicy
+from workflow_coda.core.table_rendering import (
+    TableColumn,
+    table_html,
+)
+from workflow_coda.core.table_rendering import (
+    TablePolicy as CoreTablePolicy,
+)
 
-from ..shared.numbers import format_table_value
 from ..shared.rendering import TablePolicy
 from .parser import QuastCell, QuastReport, QuastRow, metric_kind
 
@@ -17,10 +24,11 @@ _DEFAULT_TABLE_POLICY = TablePolicy()
 
 @dataclass(frozen=True, slots=True)
 class Column:
-    """Displayed column and its magnitude scale."""
+    """Displayed column and its optional fixed magnitude scale."""
 
     label: str
     maximum: int | float | None = None
+    force_text: bool = False
 
 
 def selected_rows(report: QuastReport, selector: RowSelector) -> tuple[QuastRow, ...]:
@@ -33,55 +41,6 @@ def _number(cell: QuastCell) -> int | float | None:
     return value if isinstance(value, (int, float)) else None
 
 
-def _palette_style(context: RenderContext, count: int) -> str:
-    declarations: list[str] = []
-    for index in range(count):
-        light = context.theme.light.series
-        dark = context.theme.dark.series
-        declarations.extend(
-            (
-                f"--quast-light-{index}: {light[index % len(light)]}",
-                f"--quast-dark-{index}: {dark[index % len(dark)]}",
-            )
-        )
-    return html.escape("; ".join(declarations), quote=True)
-
-
-def _cell_html(
-    cell: QuastCell,
-    *,
-    maximum: int | float,
-    index: int,
-    heatmap: bool,
-    round_digits: int | None = None,
-) -> str:
-    number = _number(cell)
-    text = (
-        format_table_value(cell.text, round_digits) if number is not None else cell.text
-    )
-    decoration = ""
-    if number is not None and maximum > 0:
-        fraction = min(1.0, max(0.0, number / maximum))
-        style = (
-            f"--quast-cell-light: var(--quast-light-{index}); "
-            f"--quast-cell-dark: var(--quast-dark-{index}); "
-        )
-        if heatmap:
-            style += f"opacity: {fraction * 0.65:.12g};"
-            css_class = "coda-bio-quast__heat"
-        else:
-            style += f"width: {fraction * 100:.12g}%;"
-            css_class = "coda-bio-quast__bar"
-        decoration = (
-            f'<span class="{css_class}" aria-hidden="true" style="{style}"></span>'
-        )
-    return (
-        '<td class="coda-bio-quast__cell">'
-        f'{decoration}<span class="coda-bio-quast__value">'
-        f"{html.escape(text)}</span></td>"
-    )
-
-
 def decorated_table_html(
     context: RenderContext,
     columns: tuple[Column, ...],
@@ -90,63 +49,46 @@ def decorated_table_html(
     heatmap: bool = False,
     policy: TablePolicy = _DEFAULT_TABLE_POLICY,
 ) -> str:
-    """Preserve complete plain-text data beneath optional decoration."""
+    """Delegate complete source text and presentation policy to core."""
     if any(len(row) != len(columns) for row in rows):
         raise ValueError("QUAST table rows must match the column count")
 
-    headers: list[str] = []
-    maxima: list[int | float] = []
-    icons = _sort_icons_html(context)
+    maxima: list[tuple[str, Decimal]] = []
     for index, column in enumerate(columns):
-        cells = [row[index] for row in rows]
-        numeric = bool(cells) and all(_number(cell) is not None for cell in cells)
-        headers.append(
-            f'<th scope="col" data-key="{html.escape(column.label, quote=True)}" '
-            f'data-type="{"numeric" if numeric else "text"}">'
-            f"{html.escape(column.label)}{icons}</th>"
-        )
-        maxima.append(
-            column.maximum
-            if column.maximum is not None
-            else max(
-                (
-                    number
-                    for cell in cells
-                    for number in (_number(cell),)
-                    if number is not None
-                ),
-                default=0,
-            )
+        cells = tuple(row[index] for row in rows)
+        numeric = (
+            not column.force_text
+            and any(_number(cell) is not None for cell in cells)
+            and all(_number(cell) is not None or cell.unavailable for cell in cells)
         )
 
-    body = "".join(
-        "<tr>"
-        + "".join(
-            _cell_html(
-                cell,
-                maximum=maxima[index],
-                index=0 if heatmap else index,
-                heatmap=heatmap,
+        # Core accepts maxima only for eligible decorated columns.
+        # All-unavailable columns have no numeric evidence.
+        if numeric and column.maximum is not None:
+            maxima.append((column.label, Decimal(str(column.maximum))))
+
+    return table_html(
+        context,
+        tuple(
+            TableColumn(column.label, force_text=column.force_text)
+            for column in columns
+        ),
+        tuple(tuple(cell.text for cell in row) for row in rows),
+        policy=CoreTablePolicy(
+            values=TableValuePolicy(
                 round_digits=policy.round_digits,
-            )
-            for index, cell in enumerate(row)
-        )
-        + "</tr>"
-        for row in rows
-    )
-    limit_attribute = (
-        f' data-max-visible-rows="{policy.max_visible_rows}"'
-        if policy.max_visible_rows is not None
-        else ""
-    )
-    return (
-        '<div class="coda-table coda-bio-quast__table" '
-        f'data-copy-rows="{policy.copy_rows}"{limit_attribute} '
-        f'style="{_palette_style(context, len(columns))}">'
-        f"{_controls_bar(context)}"
-        '<div class="coda-table__viewport"><table><thead><tr>'
-        f"{''.join(headers)}</tr></thead><tbody>{body}</tbody>"
-        "</table></div></div>"
+                na_values=("-",),
+                keep_default_na=False,
+            ),
+            max_visible_rows=policy.max_visible_rows,
+            copy_rows=policy.copy_rows,
+            decoration=TableDecoration(
+                kind="heatmap" if heatmap else "bar",
+                scale="table" if heatmap else "column",
+                column_maxima=tuple(maxima),
+                color="series-1" if heatmap else "series",
+            ),
+        ),
     )
 
 
@@ -159,11 +101,12 @@ def report_table_html(
 ) -> str:
     """Transpose metrics and use per-column magnitude scales."""
     columns = (
-        Column("Assembly"),
+        Column("Assembly", force_text=True),
         *(
             Column(
                 row.label,
                 maximum=100 if metric_kind(row.key) == "percentage" else None,
+                force_text=metric_kind(row.key) in (None, "unaligned"),
             )
             for row in rows
         ),
@@ -185,22 +128,9 @@ def summary_table_html(
     policy: TablePolicy = _DEFAULT_TABLE_POLICY,
 ) -> str:
     """Render assemblies by references using one scale across the matrix."""
-    maximum: int | float = (
-        100
-        if report.metric == "genome_fraction"
-        else max(
-            (
-                number
-                for row in report.rows
-                for cell in row.cells
-                for number in (_number(cell),)
-                if number is not None
-            ),
-            default=0,
-        )
-    )
+    maximum = 100 if report.metric == "genome_fraction" else None
     columns = (
-        Column("Assembly"),
+        Column("Assembly", force_text=True),
         *(Column(row.label, maximum=maximum) for row in report.rows),
     )
     rows = tuple(

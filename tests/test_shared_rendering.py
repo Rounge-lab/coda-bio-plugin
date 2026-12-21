@@ -2,7 +2,7 @@ import pytest
 from workflow_coda.artifact_store import JsonValue
 from workflow_coda.theme import DEFAULT_THEME_PAIR
 
-from coda_bio_plugin.shared.assets import guard_core_table_js
+from coda_bio_plugin.shared.assets import core_table_assets, guard_core_table_js
 from coda_bio_plugin.shared.figures import bind_theme
 from coda_bio_plugin.shared.rendering import (
     caption_html,
@@ -33,13 +33,14 @@ def test_common_parameters_are_tool_independent() -> None:
     assert spec.include_table is True
 
 
-def test_table_guard_is_plugin_wide_and_defers_to_core() -> None:
+def test_table_script_activates_enhancements_without_global_guard() -> None:
     javascript = guard_core_table_js("INITIALIZE_TABLES();")
-    assert "data-coda-bio-table-initialized" in javascript
-    assert "fastqc" not in javascript
-    assert "fastp" not in javascript
-    assert "// core.table\\n" in javascript
+
+    assert javascript.startswith('document.documentElement.classList.add("coda-js");\n')
     assert javascript.count("INITIALIZE_TABLES();") == 1
+    assert "document.currentScript" not in javascript
+    assert "data-coda-bio-table-initialized" not in javascript
+    assert "// core.table" not in javascript
 
 
 def test_theme_binding_accepts_tool_supplied_presentation_updates() -> None:
@@ -84,3 +85,17 @@ def test_invalid_round_digits_policy(value: JsonValue) -> None:
             "test.component",
             {"round_digits": value},
         )
+
+
+def test_core_table_assets_include_per_table_initialization_guard() -> None:
+    css, javascript = core_table_assets()
+
+    assert ".coda-table" in css
+    guard = 'if (root.getAttribute("data-coda-table-enhanced") === "true")'
+    marker = 'root.setAttribute("data-coda-table-enhanced", "true");'
+    listener = 'button.addEventListener("click", function () {'
+
+    assert guard in javascript
+    assert (
+        javascript.index(guard) < javascript.index(marker) < javascript.index(listener)
+    )

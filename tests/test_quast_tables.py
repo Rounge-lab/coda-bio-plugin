@@ -1,10 +1,10 @@
 """QUAST table text preservation, scales, escaping, and numeric sorting."""
 
-from types import SimpleNamespace
-from typing import cast
+from unittest.mock import Mock
 
 import pytest
 from workflow_coda.context import RenderContext
+from workflow_coda.icons import IconLibrary, IconSource
 
 from coda_bio_plugin.quast import tables
 from coda_bio_plugin.quast.parser import parse_quast
@@ -12,17 +12,10 @@ from coda_bio_plugin.shared.rendering import TablePolicy
 
 
 @pytest.fixture
-def context(monkeypatch: pytest.MonkeyPatch) -> RenderContext:
-    monkeypatch.setattr(tables, "_controls_bar", lambda context: "<div>Controls</div>")
-    monkeypatch.setattr(tables, "_sort_icons_html", lambda context: "")
-    return cast(
-        RenderContext,
-        SimpleNamespace(
-            theme=SimpleNamespace(
-                light=SimpleNamespace(series=("#112233", "#445566")),
-                dark=SimpleNamespace(series=("#aabbcc", "#ddeeff")),
-            )
-        ),
+def context() -> RenderContext:
+    return RenderContext(
+        store=Mock(),
+        icons=IconLibrary((IconSource.for_plugin("core", "workflow_coda.core"),)),
     )
 
 
@@ -42,39 +35,42 @@ def test_report_transposes_and_preserves_every_assembly(
 def test_percentage_scale_is_fixed(context: RenderContext) -> None:
     report = parse_quast("Assembly\tA\nGC (%)\t25\n")
     markup = tables.report_table_html(context, report, report.rows)
-    assert "width: 25%;" in markup
+    assert "--coda-table-fraction: 0.25;" in markup
 
 
 def test_nonpercentage_scale_uses_column_maximum(context: RenderContext) -> None:
     report = parse_quast("Assembly\tA\tB\n# contigs\t10\t20\n")
     markup = tables.report_table_html(context, report, report.rows)
-    assert "width: 50%;" in markup
-    assert "width: 100%;" in markup
+    assert "--coda-table-fraction: 0.5;" in markup
+    assert "--coda-table-fraction: 1;" in markup
 
 
-def test_unavailable_numeric_column_uses_text_sorting(
+def test_unavailable_numeric_column_retains_numeric_sorting(
     context: RenderContext,
 ) -> None:
     report = parse_quast("Assembly\tA\tB\nNGA50\t100\t-\n")
     markup = tables.report_table_html(context, report, report.rows)
-    assert 'data-key="NGA50" data-type="text"' in markup
+
+    assert 'data-key="NGA50" data-type="numeric"' in markup
+    assert 'data-raw="100" data-sort-rank="0"' in markup
+    assert 'data-raw="-" data-missing="true"' in markup
     assert ">-</span>" in markup
+    assert markup.count('class="coda-table__decoration"') == 1
 
 
 def test_compound_count_has_no_magnitude_bar(context: RenderContext) -> None:
     report = parse_quast("Assembly\tA\n# unaligned contigs\t933 + 18 part\n")
     markup = tables.report_table_html(context, report, report.rows)
     assert ">933 + 18 part</span>" in markup
-    assert "coda-bio-quast__bar" not in markup
+    assert 'class="coda-table__decoration"' not in markup
 
 
-def test_zero_is_visible_and_all_zero_scale_has_no_bar(
-    context: RenderContext,
-) -> None:
+def test_zero_is_visible_with_zero_magnitude(context: RenderContext) -> None:
     report = parse_quast("Assembly\tA\n# misassemblies\t0\n")
     markup = tables.report_table_html(context, report, report.rows)
+
     assert ">0</span>" in markup
-    assert "coda-bio-quast__bar" not in markup
+    assert "--coda-table-fraction: 0;" in markup
 
 
 def test_table_escapes_labels_and_cell_text(context: RenderContext) -> None:
@@ -93,10 +89,12 @@ def test_summary_uses_global_not_column_scale(context: RenderContext) -> None:
         metric="misassemblies",
     )
     markup = tables.summary_table_html(context, report)
-    assert "opacity: 0.1625;" in markup  # 10 / 40 * 0.65
-    assert "opacity: 0.325;" in markup  # 20 / 40 * 0.65
-    assert "opacity: 0.65;" in markup
-    assert "coda-bio-quast__heat" in markup
+
+    assert "--coda-table-fraction: 0.25;" in markup  # 10 / 40
+    assert "--coda-table-fraction: 0.5;" in markup  # 20 / 40
+    assert "--coda-table-fraction: 0.125;" in markup  # 5 / 40
+    assert "--coda-table-fraction: 1;" in markup
+    assert "coda-table__decorated--heatmap" in markup
 
 
 def test_summary_percentage_uses_fixed_scale(context: RenderContext) -> None:
@@ -106,7 +104,7 @@ def test_summary_percentage_uses_fixed_scale(context: RenderContext) -> None:
         metric="genome_fraction",
     )
     markup = tables.summary_table_html(context, report)
-    assert "opacity: 0.1625;" in markup
+    assert "--coda-table-fraction: 0.25;" in markup
 
 
 def test_all_unavailable_summary_has_no_shading(context: RenderContext) -> None:
@@ -117,7 +115,7 @@ def test_all_unavailable_summary_has_no_shading(context: RenderContext) -> None:
     )
     markup = tables.summary_table_html(context, report)
     assert ">-</span>" in markup
-    assert "coda-bio-quast__heat" not in markup
+    assert 'class="coda-table__decoration"' not in markup
 
 
 def test_selection_preserves_producer_order() -> None:
@@ -234,9 +232,11 @@ def test_report_rounding_preserves_magnitude_and_literal_cells(
 
     assert f">{expected}</span>" in markup
     assert ">1.20</span>" in markup
-    assert ">10</span>" in markup
     assert ">933 + 18 part</span>" in markup
-    assert "width: 25.6789%;" in markup
+
+    expected_count = "10" if digits is None else f"{10:.{digits}f}"
+    assert f">{expected_count}</span>" in markup
+    assert "--coda-table-fraction: 0.256789;" in markup
 
 
 def test_summary_rounding_preserves_heatmap_opacity(
@@ -263,3 +263,32 @@ def test_summary_rounding_preserves_heatmap_opacity(
         ">25.6789</span>",
         ">25.68</span>",
     )
+
+
+def test_unknown_numeric_looking_metric_remains_literal(
+    context: RenderContext,
+) -> None:
+    report = parse_quast("Assembly\t1.20\nFuture metric\t123.456\n")
+    markup = tables.report_table_html(
+        context,
+        report,
+        report.rows,
+        policy=TablePolicy(round_digits=0),
+    )
+
+    assert 'data-key="Assembly" data-type="text"' in markup
+    assert 'data-key="Future metric" data-type="text"' in markup
+    assert ">1.20</span>" in markup
+    assert ">123.456</span>" in markup
+    assert "data-sort-rank" not in markup
+    assert 'class="coda-table__decoration"' not in markup
+
+
+def test_all_unavailable_percentage_has_no_invalid_maximum(
+    context: RenderContext,
+) -> None:
+    report = parse_quast("Assembly\tA\nGC (%)\t-\n")
+    markup = tables.report_table_html(context, report, report.rows)
+
+    assert 'data-raw="-" data-missing="true"' in markup
+    assert 'class="coda-table__decoration"' not in markup

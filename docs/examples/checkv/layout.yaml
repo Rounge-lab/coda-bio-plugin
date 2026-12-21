@@ -1,0 +1,202 @@
+schema_version: "0.5.0"
+title: CheckV component preview
+theme:
+  light: crcbiome-light
+  dark: crcbiome-dark
+
+tabs:
+  - title: CheckV
+    components:
+      - id: bio.checkv_overview
+        parameters:
+          artifact: org.example.checkv
+          round_digits: 2
+          caption: >-
+            Quality categories are supplied by CheckV. Their colors do not
+            represent artifact verification outcomes. Not-determined uses
+            the muted theme color.
+
+      - id: bio.checkv_completeness_methods
+        parameters:
+          artifact: org.example.checkv
+          round_digits: 2
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          caption: >-
+            Default box plot of contig lengths. Omitting group_by is
+            equivalent to group_by: none.
+
+      - id: bio.checkv_completeness_contamination
+        parameters:
+          artifact: org.example.checkv
+          include_table: true
+          max_visible_rows: 12
+          copy_rows: all
+          caption: >-
+            Color represents reported CheckV quality. With group_by omitted,
+            all points use the same marker symbol. Rows with unavailable
+            plotted estimates are excluded from the chart, not the source table.
+
+      - id: bio.checkv_quality_summary
+        parameters:
+          artifact: org.example.checkv
+          max_visible_rows: 20
+          copy_rows: all
+          caption: >-
+            Complete source results in artifact row and column order.
+            Cell bars indicate numeric magnitude, not biological acceptance.
+            Original numeric text is retained because round_digits is omitted.
+
+  - title: Chart options
+    components:
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          group_by: none
+          kind: box
+          caption: >-
+            Explicit group_by: none should produce the same observations
+            and grouping as the default chart.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          group_by: provirus
+          kind: box
+          caption: >-
+            Contig lengths grouped by CheckV's native reported provirus
+            Yes/No field. No contig-ID heuristics are used.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          group_by: provirus
+          kind: violin
+          caption: >-
+            Violin presentation of the same contig-length observations,
+            grouped by reported provirus status.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: org.example.checkv
+          length_field: proviral_length
+          caption: >-
+            Only available proviral lengths contribute to this chart.
+            Complete source results are shown in the dedicated
+            CheckV quality-summary component.
+
+      - id: bio.checkv_completeness_contamination
+        parameters:
+          artifact: org.example.checkv
+          group_by: none
+          caption: >-
+            Explicit group_by: none uses a uniform marker symbol, matching
+            the omitted-parameter behavior.
+
+      - id: bio.checkv_completeness_contamination
+        parameters:
+          artifact: org.example.checkv
+          group_by: provirus
+          caption: >-
+            Marker symbols distinguish reported provirus Yes/No.
+            Color continues to represent reported CheckV quality.
+
+  - title: Multi-sample CheckV
+    components:
+      - id: bio.checkv_multi_overview
+        parameters:
+          artifact: "org.example.checkv.{sample}"
+          dimension: sample
+          round_digits: 2
+          caption: >-
+            Demonstration replicas A, B, and C reference the same verified
+            CheckV report; they are not independent biological samples.
+            KPI totals count every replica's records, so sequence totals
+            are three times those in the single-artifact overview.
+            Quality counts and within-sample percentages are identical
+            across replicas.
+
+      - id: bio.checkv_multi_completeness_methods
+        parameters:
+          artifact: "org.example.checkv.{sample}"
+          dimension: sample
+          round_digits: 2
+          caption: >-
+            The table shows reported method counts per replica.
+            Stacked bars show percentages within each replica, including
+            records with unavailable methods.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: "org.example.checkv.{sample}"
+          dimension: sample
+          caption: >-
+            Pooled contig-length distributions use the existing figure
+            presentation. Each original sequence contributes once per
+            replica; sample identity is retained in observation hover.
+            Repeated identical distributions retain their original shape
+            while their observation counts increase.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: "org.example.checkv.{sample}"
+          dimension: sample
+          group_by: provirus
+          kind: violin
+          caption: >-
+            Pooled contig lengths grouped by CheckV's reported provirus
+            Yes/No field. Sample bindings do not introduce additional
+            visual groups.
+
+      - id: bio.checkv_length_by_quality
+        parameters:
+          artifact: "org.example.checkv.{sample}"
+          dimension: sample
+          length_field: proviral_length
+          caption: >-
+            Only available proviral lengths from the selected replicas
+            contribute. No source-table disclosure is included.
+
+      - id: bio.checkv_completeness_contamination
+        parameters:
+          artifact: "org.example.checkv.{sample}"
+          dimension: sample
+          group_by: provirus
+          include_table: true
+          max_visible_rows: 12
+          copy_rows: all
+          round_digits: 2
+          caption: >-
+            Replica points overlap at identical reported coordinates.
+            Color represents CheckV quality and marker symbols represent
+            reported provirus status. Hover and the complete source-table
+            disclosure retain sample identity; measurements are not jittered.
+
+      - id: bio.checkv_multi_quality_summary
+        parameters:
+          artifact: "org.example.checkv.{sample}"
+          dimension: sample
+          max_visible_rows: 12
+          copy_rows: all
+          caption: >-
+            Complete combined source records in recorded binding order,
+            then original artifact row order. Repeated contig IDs across
+            replicas remain separate records identified by sample.
+            Original numeric text is retained.
+
+      - id: bio.checkv_multi_overview
+        parameters:
+          artifact: "org.example.checkv.{sample.token}"
+          dimension: sample
+          axis:
+            - value: Example replica C
+              token: replica-c
+            - value: Example replica A
+              token: replica-a
+          round_digits: 2
+          caption: >-
+            Explicit axis selection includes only replicas C and A,
+            in that order, while preserving their recorded tokens.
+            Totals count two replicas rather than the complete roster.

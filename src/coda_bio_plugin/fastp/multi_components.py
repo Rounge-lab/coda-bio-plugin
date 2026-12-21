@@ -14,7 +14,6 @@ from workflow_coda.components import (
 )
 from workflow_coda.context import RenderContext
 
-from ..shared.assets import load_css
 from ..shared.component_assets import BIO_TABLE_CSS, BIO_TABLE_JS
 from ..shared.figures import FigureResult
 from ..shared.rendering import caption_html, disclosure_html
@@ -32,15 +31,7 @@ from .parser import (
 from .rendering import curve_table, insert_size_rows, selected_read
 
 _NAMESPACE = "coda-bio"
-_CSS: Final[str] = (
-    BIO_TABLE_CSS
-    + "\n"
-    + load_css(
-        "coda_bio_plugin",
-        "assets/fastp_multi.css",
-        distribution="coda-bio-plugin",
-    )
-)
+_CSS: Final[str] = BIO_TABLE_CSS
 
 type Renderer = Callable[
     [RenderContext, PlacementInfo, ComponentParameters],

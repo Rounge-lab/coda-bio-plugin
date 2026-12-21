@@ -1,12 +1,22 @@
 """Complete multi-fastp tables with presentation-only magnitude bars."""
 
-import html
 from dataclasses import dataclass
+from decimal import Decimal
 
 from workflow_coda.context import RenderContext
-from workflow_coda.core.table import _controls_bar, _sort_icons_html
+from workflow_coda.core.table_decoration import TableDecoration
+from workflow_coda.core.table_parameters import TableValuePolicy
+from workflow_coda.core.table_rendering import (
+    TableColumn,
+)
+from workflow_coda.core.table_rendering import (
+    TablePolicy as CoreTablePolicy,
+)
+from workflow_coda.core.table_rendering import (
+    table_html as core_table_html,
+)
+from workflow_coda.core.table_values import column_type, infer_value
 
-from ..shared.numbers import format_table_value
 from ..shared.rendering import disclosure_html
 from ..shared.tables import table_html
 from .multi_parameters import FastpMultiRenderSpec
@@ -24,20 +34,20 @@ _NAMESPACE = "coda-bio"
 
 @dataclass(frozen=True, slots=True)
 class Cell:
-    """Visible text, optional numeric magnitude, and row-span behavior."""
+    """Visible source text and optional numeric magnitude."""
 
     text: str
     number: int | float | None = None
-    rowspan: int = 1
 
 
 @dataclass(frozen=True, slots=True)
 class Column:
-    """Displayed column and optional magnitude-bar scale."""
+    """Displayed column with independent text and decoration policies."""
 
     label: str
     bars: bool = False
     maximum: int | float | None = None
+    force_text: bool = False
 
 
 def _numeric(value: int | float | None, *, percent: bool = False) -> Cell:
@@ -59,78 +69,51 @@ def decorated_table_html(
     rows: tuple[tuple[Cell, ...], ...],
     spec: FastpMultiRenderSpec,
 ) -> str:
-    """Keep complete text while applying core table policies and neutral bars."""
+    """Render complete rectangular rows using core's public table API."""
     if any(len(row) != len(columns) for row in rows):
         raise ValueError("Multi-fastp table rows must match the column count")
 
-    icons = _sort_icons_html(context)
-    headers: list[str] = []
-    maxima: list[int | float] = []
-    for index, column in enumerate(columns):
-        cells = tuple(row[index] for row in rows if row[index].rowspan != 0)
-        numeric = bool(cells) and all(cell.number is not None for cell in cells)
-        headers.append(
-            f'<th scope="col" data-key="{html.escape(column.label, quote=True)}" '
-            f'data-type="{"numeric" if numeric else "text"}">'
-            f"{html.escape(column.label)}{icons}</th>"
-        )
-        maxima.append(
-            column.maximum
-            if column.maximum is not None
-            else max(
-                (cell.number for cell in cells if cell.number is not None),
-                default=0,
+    values_policy = TableValuePolicy(
+        round_digits=spec.round_digits,
+        na_values=("Unavailable",),
+        keep_default_na=False,
+    )
+    selected = tuple(
+        index
+        for index, column in enumerate(columns)
+        if column.bars
+        and not column.force_text
+        and column_type(
+            tuple(
+                infer_value(row[index].text, na_tokens=values_policy.na_tokens)
+                for row in rows
             )
         )
-
-    def cell_html(cell: Cell, index: int) -> str:
-        if cell.rowspan == 0:
-            return ""
-
-        decoration = ""
-        maximum = maxima[index]
-        if columns[index].bars and cell.number is not None and maximum > 0:
-            width = min(100.0, max(0.0, cell.number / maximum * 100))
-            decoration = (
-                '<span class="coda-bio-fastp-multi__bar" aria-hidden="true" '
-                f'style="width: {width:.12g}%;"></span>'
-            )
-
-        span = f' rowspan="{cell.rowspan}"' if cell.rowspan > 1 else ""
-        text = (
-            format_table_value(cell.text, spec.round_digits)
-            if cell.number is not None
-            else cell.text
-        )
-        return (
-            f'<td class="coda-bio-fastp-multi__cell"{span}>'
-            f'{decoration}<span class="coda-bio-fastp-multi__value">'
-            f"{html.escape(text)}</span></td>"
-        )
-
-    body = "".join(
-        "<tr>"
-        + "".join(cell_html(cell, index) for index, cell in enumerate(row))
-        + "</tr>"
-        for row in rows
+        == "numeric"
     )
-    limit = (
-        f' data-max-visible-rows="{spec.max_visible_rows}"'
-        if spec.max_visible_rows is not None
-        else ""
+    maxima = tuple(
+        (columns[index].label, Decimal(str(columns[index].maximum)))
+        for index in selected
+        if columns[index].maximum is not None
     )
-    palette = html.escape(
-        f"--fastp-multi-light: {context.theme.light.series[0]}; "
-        f"--fastp-multi-dark: {context.theme.dark.series[0]}",
-        quote=True,
-    )
-    return (
-        '<div class="coda-table coda-bio-fastp-multi__table" '
-        f'data-copy-rows="{spec.copy_rows}"{limit} style="{palette}">'
-        f"{_controls_bar(context)}"
-        '<div class="coda-table__viewport"><table><thead><tr>'
-        f"{''.join(headers)}</tr></thead><tbody>{body}</tbody>"
-        "</table></div></div>"
+
+    return core_table_html(
+        context,
+        tuple(
+            TableColumn(column.label, force_text=column.force_text)
+            for column in columns
+        ),
+        tuple(tuple(cell.text for cell in row) for row in rows),
+        policy=CoreTablePolicy(
+            values=values_policy,
+            max_visible_rows=spec.max_visible_rows,
+            copy_rows=spec.copy_rows,
+            decoration=TableDecoration(
+                columns=tuple(columns[index].label for index in selected),
+                column_maxima=maxima,
+                color="series-1",
+            ),
+        ),
     )
 
 
@@ -173,7 +156,7 @@ def overview_html(
     cohort: tuple[SampleReport, ...],
     spec: FastpMultiRenderSpec,
 ) -> str:
-    """Two rows per sample, with merged identity and metadata-only details."""
+    """Two complete rows per sample, with metadata-only details."""
     measures = (
         ("Reads", None),
         ("Bases", None),
@@ -186,10 +169,10 @@ def overview_html(
         ("Read 2 mean length (bp)", None),
     )
     columns = (
-        Column("Sample"),
-        Column("Stage"),
+        Column("Sample", force_text=True),
+        Column("Stage", force_text=True),
         *(Column(label, bars=True, maximum=maximum) for label, maximum in measures),
-        Column("Availability"),
+        Column("Availability", force_text=True),
     )
 
     rows: list[tuple[Cell, ...]] = []
@@ -200,28 +183,22 @@ def overview_html(
         summary = sample.report.summary if sample.report is not None else None
         availability = _availability(sample, summary is not None, "summary")
 
-        for index, (stage, metrics) in enumerate(
+        for stage, metrics in (
             (
-                (
-                    "Before",
-                    summary.before_filtering if summary is not None else None,
-                ),
-                (
-                    "After",
-                    summary.after_filtering if summary is not None else None,
-                ),
-            )
+                "Before",
+                summary.before_filtering if summary is not None else None,
+            ),
+            (
+                "After",
+                summary.after_filtering if summary is not None else None,
+            ),
         ):
             rows.append(
                 (
-                    Cell(label, rowspan=2) if index == 0 else Cell("", rowspan=0),
+                    Cell(label),
                     Cell(stage),
                     *_summary_cells(metrics),
-                    (
-                        Cell(availability, rowspan=2)
-                        if index == 0
-                        else Cell("", rowspan=0)
-                    ),
+                    Cell(availability),
                 )
             )
 
@@ -285,9 +262,9 @@ def duplication_html(
     return decorated_table_html(
         context,
         (
-            Column("Sample"),
+            Column("Sample", force_text=True),
             Column("Duplication (%)", bars=True, maximum=100),
-            Column("Availability"),
+            Column("Availability", force_text=True),
         ),
         tuple(rows),
         spec,
@@ -348,10 +325,10 @@ def adapter_cutting_html(
     body = decorated_table_html(
         context,
         (
-            Column("Sample"),
+            Column("Sample", force_text=True),
             Column("Adapter-trimmed reads", bars=True),
             Column("Adapter-trimmed bases", bars=True),
-            Column("Availability"),
+            Column("Availability", force_text=True),
         ),
         tuple(totals),
         spec,
@@ -420,10 +397,10 @@ def insert_metadata_html(
     return decorated_table_html(
         context,
         (
-            Column("Sample"),
+            Column("Sample", force_text=True),
             Column("Reported peak (bp)"),
             Column("Reported unknown count"),
-            Column("Histogram availability"),
+            Column("Histogram availability", force_text=True),
         ),
         tuple(rows),
         spec,
@@ -460,7 +437,10 @@ def read_metadata_html(
     return decorated_table_html(
         context,
         tuple(
-            Column(label)
+            Column(
+                label,
+                force_text=label in {"Sample", "Availability"},
+            )
             for label in (
                 "Sample",
                 "Reads",

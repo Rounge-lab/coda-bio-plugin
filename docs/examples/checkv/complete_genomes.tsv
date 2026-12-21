@@ -1,0 +1,2 @@
+contig_id	contig_length	kmer_freq	prediction_type	confidence_level	confidence_reason	repeat_length	repeat_count	repeat_n_freq	repeat_mode_base_freq	repeat_seq
+NODE_197_length_3127_cov_7.018880||lt2gene	3127	1.01	ITR	low	AAI-based completeness < 80%	20	1	0.0	0.5	TGTGTTGGGTGTGTTTGGTG

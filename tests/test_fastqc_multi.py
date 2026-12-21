@@ -179,6 +179,14 @@ def test_registration_and_core_assets() -> None:
         == FASTQC_COMPONENTS
     )
 
+    for item in registered:
+        assert item.css is not None
+        assert ".coda-table__presentation-background" in item.css
+        assert ".coda-table__presentation-icon" in item.css
+        assert ".coda-bio-fastqc-multi__additional" in item.css
+        assert ".coda-bio-fastqc-multi__bar" not in item.css
+        assert ".coda-bio-fastqc-multi__status-background" not in item.css
+
 
 @pytest.mark.parametrize("item", FASTQC_MULTI_COMPONENTS, ids=lambda item: item.id)
 def test_every_component_renders_two_reports_and_missing_sample(
@@ -455,19 +463,28 @@ def test_general_statistics_wide_details_and_series_bars(
     assert "100-150" in page
     assert "37.5" in page
 
-    bars = re.findall(r'<span class="coda-bio-fastqc-multi__bar"[^>]*>', page)
-    assert bars
-    assert all("var(--bio-multi-light-0)" in bar for bar in bars)
-    assert all("var(--bio-multi-dark-0)" in bar for bar in bars)
-    assert any("width: 45%;" in bar for bar in bars)
-    assert any("width: 37.5%;" in bar for bar in bars)
-    assert any("width: 50%;" in bar for bar in bars)
-    assert f"--bio-multi-light-0: {ctx.theme.light.series[0]}" in page
-    assert f"--bio-multi-dark-0: {ctx.theme.dark.series[0]}" in page
+    decorated_cells = re.findall(
+        r"<td\b[^>]*coda-table__decorated[^>]*>",
+        page,
+    )
+    assert decorated_cells
+    assert all(
+        "--coda-table-color: var(--coda-series-1);" in cell for cell in decorated_cells
+    )
+    assert any("--coda-table-fraction: 0.45;" in cell for cell in decorated_cells)
+    assert any("--coda-table-fraction: 0.375;" in cell for cell in decorated_cells)
+    assert any("--coda-table-fraction: 0.5;" in cell for cell in decorated_cells)
 
-    details = page.split("<summary>Additional reported statistics</summary>")[1]
-    assert all(binding["value"] in details for binding in AXIS)
-    assert "Unavailable" in details
+    assert 'data-key="Sequence length" data-type="text"' in page
+    length_cells = re.findall(
+        r'<td data-raw="(?:150|100-150)"[^>]*>',
+        page,
+    )
+    assert len(length_cells) == 2
+    assert all("coda-table__decorated" not in cell for cell in length_cells)
+
+    assert "--bio-multi-" not in page
+    assert "coda-bio-fastqc-multi__bar" not in page
 
 
 @pytest.mark.parametrize(
@@ -491,8 +508,10 @@ def test_overview_status_background_and_icon(
     )
     result = render(ctx, OVERVIEW)
     assert result.html is not None
-    assert f"background: var(--coda-{token});" in result.html
-    assert f"color: var(--coda-{token});" in result.html
+    assert (f"--coda-table-presentation-color: var(--coda-{token});") in result.html
+    assert 'class="coda-table__presentation-background"' in result.html
+    assert 'class="coda-table__presentation-icon"' in result.html
+    assert f'data-raw="{label}"' in result.html
     assert ctx.icons.load(icon).markup in result.html
     assert label in result.html
     assert 'class="coda-bio-fastqc-multi__status"' not in result.html
@@ -615,10 +634,14 @@ def test_basic_statistics_rounding_preserves_bars_and_text(
     assert result.html is not None
     page = result.html
     assert f">{expected}</span>" in page
-    assert ">100</span>" in page
+    expected_total = "100" if digits in (None, 0) else "100.00"
+    assert f">{expected_total}</span>" in page
+    assert 'data-raw="100" data-sort-rank="0"' in page
     assert ">100-150</span>" in page
     assert "Sample A" in page
-    assert "width: 45.6789%;" in page
+    assert 'data-raw="45.6789" data-sort-rank="0"' in page
+    assert "--coda-table-fraction: 0.456789;" in page
+    assert "--coda-table-color: var(--coda-series-1);" in page
 
 
 def test_overview_rounding_preserves_version_text(tmp_path: Path) -> None:
@@ -631,3 +654,149 @@ def test_overview_rounding_preserves_version_text(tmp_path: Path) -> None:
 
     assert result.html is not None
     assert ">0.11.9</span>" in result.html
+
+
+def test_numeric_missing_values_keep_numeric_sorting(
+    tmp_path: Path,
+) -> None:
+    text = report(
+        "Basic Statistics",
+        "#Measure\tValue\n"
+        "Total Sequences\t100\n"
+        "Sequences flagged as poor quality\t0\n"
+        "Sequence length\t150\n"
+        "%GC\t45\n",
+    )
+    result = render(context(tmp_path, {"a": text}), BASIC)
+
+    assert result.html is not None
+    page = result.html
+    assert 'data-key="Total sequences" data-type="numeric"' in page
+    assert 'data-raw="100" data-sort-rank="0"' in page
+    assert 'data-raw="Unavailable" data-missing="true"' in page
+
+    # Missing numeric cells carry metadata, not invented magnitude.
+    missing_cells = re.findall(
+        r'<td data-raw="Unavailable" data-missing="true"[^>]*>',
+        page,
+    )
+    assert missing_cells
+    assert all("coda-table__decorated" not in cell for cell in missing_cells)
+
+
+def test_unavailable_status_has_no_presentation(
+    tmp_path: Path,
+) -> None:
+    ctx = context(
+        tmp_path,
+        {"a": report("Basic Statistics", "", "pass")},
+    )
+    result = render(ctx, OVERVIEW)
+
+    assert result.html is not None
+    page = result.html
+    unavailable_cells = re.findall(
+        r'<td data-raw="Unavailable"[^>]*>.*?</td>',
+        page,
+        flags=re.DOTALL,
+    )
+    assert unavailable_cells
+    assert all(
+        "coda-table__presentation-" not in cell and "coda-table__presented" not in cell
+        for cell in unavailable_cells
+    )
+
+
+def test_additional_statistics_preserve_numeric_looking_literals(
+    tmp_path: Path,
+) -> None:
+    text = report(
+        "Basic Statistics",
+        "#Measure\tValue\nFilename\t001.20\nEncoding\tNA\n",
+    )
+    result = render(
+        context(tmp_path, {"a": text}),
+        BASIC,
+        round_digits=0,
+    )
+
+    assert result.html is not None
+    details = result.html.split(
+        "<summary>Additional reported statistics</summary>",
+        maxsplit=1,
+    )[1].split("</details>", maxsplit=1)[0]
+
+    assert 'data-key="Filename" data-type="text"' in details
+    assert 'data-key="Encoding" data-type="text"' in details
+    assert (
+        '<td data-raw="001.20"><span class="coda-table__value">001.20</span></td>'
+    ) in details
+    assert (
+        '<td data-raw="NA"><span class="coda-table__value">NA</span></td>'
+    ) in details
+    assert "data-sort-rank" not in details
+    assert "data-missing" not in details
+
+
+def test_mixed_sequence_lengths_preserve_source_and_disable_bars(
+    tmp_path: Path,
+) -> None:
+    ctx = context(
+        tmp_path,
+        {
+            "a": report(
+                "Basic Statistics",
+                "#Measure\tValue\nSequence length\t150\n",
+            ),
+            "b": report(
+                "Basic Statistics",
+                "#Measure\tValue\nSequence length\t100-150\n",
+            ),
+        },
+    )
+    result = render(ctx, BASIC, round_digits=2)
+
+    assert result.html is not None
+    page = result.html
+    assert 'data-key="Sequence length" data-type="text"' in page
+
+    numeric_cell = re.search(
+        r'<td data-raw="150"[^>]*>.*?</td>',
+        page,
+        flags=re.DOTALL,
+    )
+    range_cell = re.search(
+        r'<td data-raw="100-150"[^>]*>.*?</td>',
+        page,
+        flags=re.DOTALL,
+    )
+    assert numeric_cell is not None
+    assert range_cell is not None
+    assert ">150.00</span>" in numeric_cell.group()
+    assert ">100-150</span>" in range_cell.group()
+
+    for cell in (numeric_cell.group(), range_cell.group()):
+        assert "data-sort-rank" not in cell
+        assert "coda-table__decoration" not in cell
+
+
+def test_multi_table_limits_preserve_all_source_rows(
+    tmp_path: Path,
+) -> None:
+    text = report(
+        "Basic Statistics",
+        "#Measure\tValue\nTotal Sequences\t100\n",
+    )
+    result = render(
+        context(tmp_path, {"a": text, "b": text}),
+        BASIC,
+        max_visible_rows=1,
+        copy_rows="visible",
+    )
+
+    assert result.html is not None
+    page = result.html
+    assert 'data-max-visible-rows="1"' in page
+    assert 'data-copy-rows="visible"' in page
+    assert all(f'data-raw="{binding["value"]}"' in page for binding in AXIS)
+    assert "max-height" not in page

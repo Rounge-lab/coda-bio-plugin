@@ -1,10 +1,10 @@
 """Multi-fastp table policies, magnitude scales, and missingness."""
 
-from types import SimpleNamespace
-from typing import cast
+from unittest.mock import Mock
 
 import pytest
 from workflow_coda.context import RenderContext
+from workflow_coda.icons import IconLibrary, IconSource
 
 from coda_bio_plugin.fastp import multi_tables as tables
 from coda_bio_plugin.fastp.multi_parameters import FastpMultiRenderSpec
@@ -12,17 +12,10 @@ from coda_bio_plugin.shared.multi_parameters import MultiRenderSpec
 
 
 @pytest.fixture
-def context(monkeypatch: pytest.MonkeyPatch) -> RenderContext:
-    monkeypatch.setattr(tables, "_controls_bar", lambda context: "")
-    monkeypatch.setattr(tables, "_sort_icons_html", lambda context: "")
-    return cast(
-        RenderContext,
-        SimpleNamespace(
-            theme=SimpleNamespace(
-                light=SimpleNamespace(series=("#112233",)),
-                dark=SimpleNamespace(series=("#aabbcc",)),
-            )
-        ),
+def context() -> RenderContext:
+    return RenderContext(
+        store=Mock(),
+        icons=IconLibrary((IconSource.for_plugin("core", "workflow_coda.core"),)),
     )
 
 
@@ -49,7 +42,7 @@ def spec(
 def test_default_table_policy(context: RenderContext) -> None:
     markup = tables.decorated_table_html(
         context,
-        (tables.Column("Sample"),),
+        (tables.Column("Sample", force_text=True),),
         ((tables.Cell("A"),),),
         spec(),
     )
@@ -60,7 +53,7 @@ def test_default_table_policy(context: RenderContext) -> None:
 def test_restricted_viewport_keeps_all_rows(context: RenderContext) -> None:
     markup = tables.decorated_table_html(
         context,
-        (tables.Column("Sample"),),
+        (tables.Column("Sample", force_text=True),),
         ((tables.Cell("A"),), (tables.Cell("B"),)),
         spec(maximum=1, copy_rows="visible"),
     )
@@ -78,7 +71,7 @@ def test_percentage_bar_uses_fixed_scale(context: RenderContext) -> None:
         ((tables.Cell("25.0", 25.0),),),
         spec(),
     )
-    assert "width: 25%;" in markup
+    assert "--coda-table-fraction: 0.25;" in markup
     assert 'data-type="numeric"' in markup
 
 
@@ -89,23 +82,24 @@ def test_count_bars_use_column_maximum(context: RenderContext) -> None:
         ((tables.Cell("10", 10),), (tables.Cell("20", 20),)),
         spec(),
     )
-    assert "width: 50%;" in markup
-    assert "width: 100%;" in markup
+    assert "--coda-table-fraction: 0.5;" in markup
+    assert "--coda-table-fraction: 1;" in markup
 
 
-def test_unavailable_values_use_text_sorting(context: RenderContext) -> None:
+def test_unavailable_values_retain_numeric_sorting(context: RenderContext) -> None:
     markup = tables.decorated_table_html(
         context,
         (tables.Column("Rate", bars=True, maximum=100),),
         ((tables.Cell("10", 10),), (tables.Cell("Unavailable"),)),
         spec(),
     )
-    assert 'data-type="text"' in markup
-    assert markup.count('class="coda-bio-fastp-multi__bar"') == 1
+    assert 'data-type="numeric"' in markup
+    assert 'data-raw="Unavailable" data-missing="true"' in markup
+    assert markup.count('class="coda-table__decoration"') == 1
     assert ">Unavailable</span>" in markup
 
 
-def test_all_zero_column_has_no_bars(context: RenderContext) -> None:
+def test_all_zero_column_has_zero_magnitude(context: RenderContext) -> None:
     markup = tables.decorated_table_html(
         context,
         (tables.Column("Reads", bars=True),),
@@ -113,7 +107,8 @@ def test_all_zero_column_has_no_bars(context: RenderContext) -> None:
         spec(),
     )
     assert ">0</span>" in markup
-    assert 'class="coda-bio-fastp-multi__bar"' not in markup
+    assert "--coda-table-fraction: 0;" in markup
+    assert markup.count('class="coda-table__decoration"') == 1
 
 
 def test_text_is_escaped(context: RenderContext) -> None:
@@ -132,7 +127,7 @@ def test_row_width_mismatch(context: RenderContext) -> None:
     with pytest.raises(ValueError, match="column count"):
         tables.decorated_table_html(
             context,
-            (tables.Column("Sample"),),
+            (tables.Column("Sample", force_text=True),),
             ((),),
             spec(),
         )
@@ -154,10 +149,10 @@ def test_rounding_changes_only_numeric_display(
     markup = tables.decorated_table_html(
         context,
         (
-            tables.Column("Sample"),
+            tables.Column("Sample", force_text=True),
             tables.Column("Rate", bars=True, maximum=100),
             tables.Column("Reads"),
-            tables.Column("Availability"),
+            tables.Column("Availability", force_text=True),
         ),
         (
             (
@@ -172,17 +167,16 @@ def test_rounding_changes_only_numeric_display(
 
     assert f">{expected}</span>" in markup
     assert ">1.20</span>" in markup
-    assert ">12345</span>" in markup
+    expected_reads = "12345" if digits is None else f"{12345:.{digits}f}"
+    assert f">{expected_reads}</span>" in markup
     assert ">Unavailable</span>" in markup
-    assert "width: 12.3456%;" in markup
+    assert "--coda-table-fraction: 0.123456;" in markup
 
 
 def test_plain_table_forwards_rounding(
     context: RenderContext,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from unittest.mock import Mock
-
     renderer = Mock(return_value="<table>rounded</table>")
     monkeypatch.setattr(tables, "table_html", renderer)
 
@@ -206,3 +200,38 @@ def test_plain_table_forwards_rounding(
         copy_rows="all",
         round_digits=2,
     )
+
+
+def test_numeric_metadata_is_sorted_and_rounded_without_decoration(
+    context: RenderContext,
+) -> None:
+    markup = tables.decorated_table_html(
+        context,
+        (
+            tables.Column("Sample", force_text=True),
+            tables.Column("Reported peak (bp)"),
+        ),
+        ((tables.Cell("1.20"), tables.Cell("12.3456", 12.3456)),),
+        spec(round_digits=2),
+    )
+
+    assert 'data-key="Sample" data-type="text"' in markup
+    assert 'data-key="Reported peak (bp)" data-type="numeric"' in markup
+    assert ">1.20</span>" in markup
+    assert ">12.35</span>" in markup
+    assert 'data-raw="12.3456" data-sort-rank="0"' in markup
+    assert 'class="coda-table__decoration"' not in markup
+
+
+def test_all_unavailable_percentage_has_no_invalid_maximum(
+    context: RenderContext,
+) -> None:
+    markup = tables.decorated_table_html(
+        context,
+        (tables.Column("Rate", bars=True, maximum=100),),
+        ((tables.Cell("Unavailable"),),),
+        spec(),
+    )
+
+    assert 'data-raw="Unavailable" data-missing="true"' in markup
+    assert 'class="coda-table__decoration"' not in markup

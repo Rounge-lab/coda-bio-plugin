@@ -3,12 +3,20 @@
 import html
 import math
 from dataclasses import dataclass
+from decimal import Decimal
 
 from workflow_coda.context import RenderContext
-from workflow_coda.core.table import _controls_bar, _sort_icons_html
+from workflow_coda.core.table_decoration import TableDecoration
+from workflow_coda.core.table_parameters import TableValuePolicy
+from workflow_coda.core.table_rendering import (
+    TableCellPresentation,
+    TableColumn,
+    TablePolicy,
+    table_html,
+)
+from workflow_coda.core.table_values import column_type, infer_value
 from workflow_coda.errors import ArtifactReadError
 
-from ..shared.numbers import format_table_value
 from .multi_parameters import MultiRenderSpec
 from .multi_rendering import SampleModule, SampleReport
 from .parser import MODULE_NAMES, FastqcModule
@@ -40,62 +48,70 @@ def _status_cell(status: str | None) -> Cell:
     return Cell(STATUS_PRESENTATION[status][2], status=status)
 
 
-def _cell_html(
+def _table_decoration(
     context: RenderContext,
-    cell: Cell,
-    *,
-    maximum: float,
-    series_index: int,
-    bars: bool,
-    round_digits: int | None = None,
-) -> str:
-    text = html.escape(
-        format_table_value(cell.text, round_digits)
-        if cell.number is not None
-        else cell.text
-    )
-    decoration = ""
-    icon = ""
-    if cell.status is not None:
-        icon_name, token, _label = STATUS_PRESENTATION[cell.status]
-        decoration = (
-            '<span class="coda-bio-fastqc-multi__status-background" '
-            f'aria-hidden="true" style="background: var(--coda-{token});">'
-            "</span>"
-        )
-        icon = (
-            '<span class="coda-bio-fastqc-multi__status-icon" '
-            f'aria-hidden="true" style="color: var(--coda-{token});">'
-            f"{context.icons.load(icon_name).markup}</span>"
-        )
-    elif bars and cell.number is not None and maximum > 0:
-        width = min(100.0, max(0.0, cell.number / maximum * 100))
-        decoration = (
-            '<span class="coda-bio-fastqc-multi__bar" aria-hidden="true" '
-            f'style="width: {width:.12g}%; '
-            f"--bio-multi-bar-light: var(--bio-multi-light-{series_index}); "
-            f'--bio-multi-bar-dark: var(--bio-multi-dark-{series_index});"></span>'
-        )
-    return (
-        '<td class="coda-bio-fastqc-multi__cell">'
-        f'{decoration}<span class="coda-bio-fastqc-multi__value">'
-        f"{icon}{text}</span></td>"
-    )
-
-
-def _palette_style(context: RenderContext, count: int) -> str:
-    """Resolve column colors circularly for each theme mode."""
-    light = context.theme.light
-    dark = context.theme.dark
-    declarations: list[str] = []
-    for index in range(count):
-        declarations.extend(
-            (
-                f"--bio-multi-light-{index}: {light.series[index % len(light.series)]}",
-                f"--bio-multi-dark-{index}: {dark.series[index % len(dark.series)]}",
+    columns: tuple[Column, ...],
+    rows: tuple[tuple[Cell, ...], ...],
+    values: TableValuePolicy,
+    bar_series_index: int | None,
+) -> TableDecoration | None:
+    """Select eligible bars without shifting original palette positions."""
+    selected = tuple(
+        (index, column)
+        for index, column in enumerate(columns)
+        if column.numeric
+        and column.bars
+        and column_type(
+            tuple(
+                infer_value(row[index].text, na_tokens=values.na_tokens) for row in rows
             )
         )
-    return html.escape("; ".join(declarations), quote=True)
+        == "numeric"
+    )
+    if not selected:
+        return None
+
+    palette_length = len(context.theme.light.series)
+    return TableDecoration(
+        columns=tuple(column.label for _index, column in selected),
+        column_maxima=tuple(
+            (column.label, Decimal(str(column.maximum)))
+            for _index, column in selected
+            if column.maximum is not None
+        ),
+        column_colors=tuple(
+            (
+                column.label,
+                f"series-{
+                    (index if bar_series_index is None else bar_series_index)
+                    % palette_length
+                    + 1
+                }",
+            )
+            for index, column in selected
+        ),
+    )
+
+
+def _table_presentations(
+    rows: tuple[tuple[Cell, ...], ...],
+) -> tuple[TableCellPresentation, ...]:
+    """Map only producer-reported statuses to structured presentation."""
+    presentations = []
+    for row_index, row in enumerate(rows):
+        for column_index, cell in enumerate(row):
+            if cell.status is None:
+                continue
+            icon_name, token, _label = STATUS_PRESENTATION[cell.status]
+            presentations.append(
+                TableCellPresentation(
+                    row_index=row_index,
+                    column_index=column_index,
+                    icon_name=icon_name,
+                    color=token,
+                )
+            )
+    return tuple(presentations)
 
 
 def decorated_table_html(
@@ -106,65 +122,39 @@ def decorated_table_html(
     *,
     bar_series_index: int | None = None,
 ) -> str:
-    """Reuse core enhancements while preserving decorated cells' plain text.
+    """Render complete source values through core's public table API.
 
-    Numeric columns containing unavailable values are intentionally stamped
-    as text: core.table's numeric sorter does not support textual nulls.
+    Literal columns bypass inference. Numeric columns recognize
+    unavailable values as missing; mixed range columns remain text
+    and receive no magnitude decoration.
     """
     if any(len(row) != len(columns) for row in rows):
         raise ValueError("Multi-FastQC table rows must match the column count")
 
-    sort_icons = _sort_icons_html(context)
-    headers = []
-    maxima = []
-    for index, column in enumerate(columns):
-        cells = [row[index] for row in rows]
-        numeric = column.numeric and all(
-            cell.number is not None or cell.text == "" for cell in cells
-        )
-        headers.append(
-            f'<th scope="col" data-key="{html.escape(column.label, quote=True)}" '
-            f'data-type="{"numeric" if numeric else "text"}">'
-            f"{html.escape(column.label)}{sort_icons}</th>"
-        )
-        maxima.append(
-            column.maximum
-            if column.maximum is not None
-            else max(
-                (cell.number for cell in cells if cell.number is not None),
-                default=0.0,
-            )
-        )
-
-    body = "".join(
-        "<tr>"
-        + "".join(
-            _cell_html(
+    values = TableValuePolicy(
+        round_digits=spec.round_digits,
+        na_values=("Unavailable",),
+    )
+    return table_html(
+        context,
+        tuple(
+            TableColumn(column.label, force_text=not column.numeric)
+            for column in columns
+        ),
+        tuple(tuple(cell.text for cell in row) for row in rows),
+        policy=TablePolicy(
+            values=values,
+            max_visible_rows=spec.max_visible_rows,
+            copy_rows=spec.copy_rows,
+            decoration=_table_decoration(
                 context,
-                cell,
-                maximum=maxima[index],
-                series_index=(index if bar_series_index is None else bar_series_index),
-                bars=columns[index].bars,
-                round_digits=spec.round_digits,
-            )
-            for index, cell in enumerate(row)
-        )
-        + "</tr>"
-        for row in rows
-    )
-    limit_attribute = (
-        f' data-max-visible-rows="{spec.max_visible_rows}"'
-        if spec.max_visible_rows is not None
-        else ""
-    )
-    return (
-        '<div class="coda-table coda-bio-fastqc-multi__table" '
-        f'data-copy-rows="{spec.copy_rows}"{limit_attribute} '
-        f'style="{_palette_style(context, len(columns))}">'
-        f"{_controls_bar(context)}"
-        '<div class="coda-table__viewport"><table><thead><tr>'
-        f"{''.join(headers)}</tr></thead><tbody>{body}</tbody>"
-        "</table></div></div>"
+                columns,
+                rows,
+                values,
+                bar_series_index,
+            ),
+        ),
+        cell_presentations=_table_presentations(rows),
     )
 
 

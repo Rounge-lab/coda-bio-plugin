@@ -501,5 +501,7 @@ def test_cli_build_all_fastp_components_and_repeated_chart(tmp_path: Path) -> No
     assert page.count('data-coda-figure-theme="') == 5
     assert page.count(DATA_TABLE_TITLE) == 5
     assert "Plotly.newPlot" in page
-    assert "data-coda-bio-table-initialized" in page
+    assert "data-coda-bio-table-initialized" not in page
+    assert 'root.getAttribute("data-coda-table-enhanced")' in page
+    assert 'root.setAttribute("data-coda-table-enhanced", "true")' in page
     assert "&lt;sequence&gt;&amp;" in page

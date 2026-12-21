@@ -110,7 +110,9 @@ def test_registration() -> None:
     assert _TABLE.js is not None
     assert all(item.js is not None and _TABLE.js in item.js for item in fastqc[1:])
 
-    assert "document.currentScript.textContent" in FASTQC_TABLE_JS
+    assert "document.currentScript" not in FASTQC_TABLE_JS
+    assert "data-coda-bio-table-initialized" not in FASTQC_TABLE_JS
+    assert 'root.getAttribute("data-coda-table-enhanced")' in FASTQC_TABLE_JS
     assert 'document.documentElement.classList.add("coda-js")' in FASTQC_TABLE_JS
     assert "bio.fastqc" in [item.format for item in first.artifact_verifiers]
     assert first.metadata.icons_package is None
@@ -623,3 +625,31 @@ def test_fastqc_table_uses_unrestricted_core_table_policy(
     assert "coda-table__caption" not in outcome.html
     assert ('<p class="coda-bio-fastqc__caption">Author caption</p>') in outcome.html
     assert outcome.html.count("Author caption") == 1
+
+
+def test_fastqc_table_retains_original_values_and_numeric_ranks(
+    tmp_path: Path,
+) -> None:
+    ctx = context(
+        tmp_path,
+        "##FastQC\t1\n"
+        ">>Basic Statistics\tpass\n"
+        "#Measure\tValue\tExtra\n"
+        "Filename\tsample.fastq.gz\t10.14\n"
+        "Encoding\tSanger / Illumina 1.9\t10.11\n"
+        ">>END_MODULE\n",
+    )
+
+    outcome = render(
+        ctx,
+        "bio.fastqc_basic_statistics",
+        {"artifact": TYPE},
+    )
+
+    assert outcome.status is ComponentStatus.OK
+    assert outcome.html is not None
+    assert 'data-key="Extra" data-type="numeric"' in outcome.html
+    assert 'data-raw="10.14" data-sort-rank="1"' in outcome.html
+    assert 'data-raw="10.11" data-sort-rank="0"' in outcome.html
+    assert '<span class="coda-table__value">10.14</span>' in outcome.html
+    assert '<span class="coda-table__value">10.11</span>' in outcome.html
