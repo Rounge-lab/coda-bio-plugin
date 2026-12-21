@@ -62,8 +62,9 @@ _TABLE_EXPLANATION: Final[str] = (
     "Bars show numeric magnitude, not a QC judgment. Completeness and "
     "contamination bars use a 0–100 scale; other numeric bars use the "
     "largest available value in their column. Kmer frequency is not a "
-    "percentage. NA means unavailable, not zero. Columns containing NA "
-    "use the core table's text sorting."
+    "percentage. NA means unavailable, not zero. Numeric columns retain "
+    "numeric sorting when values are unavailable; unavailable values "
+    "sort last."
 )
 
 

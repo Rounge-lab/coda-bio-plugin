@@ -432,30 +432,31 @@ def test_scatter_disclosure_and_length_has_no_table(
     assert "<details" not in length.html
 
 
-def test_total_column_uses_first_series_in_both_themes(tmp_path: Path) -> None:
+def test_total_column_uses_first_series_and_quality_tokens(tmp_path: Path) -> None:
     ctx = context(tmp_path, {"a": FIRST, "b": SECOND})
     result = render(ctx, OVERVIEW)
     assert result.html is not None
 
-    # Sample heading, all quality categories, then Total sequences.
-    total_index = 1 + len(QUALITY_ORDER)
-    for mode, theme in (("light", ctx.theme.light), ("dark", ctx.theme.dark)):
-        assert f"--checkv-{mode}-{total_index}: {theme.series[0]}" in result.html
-        for index, quality in enumerate(QUALITY_ORDER, start=1):
-            assert (
-                f"--checkv-{mode}-{index}: "
-                f"{theme.colors[QUALITY_TOKENS[quality]]}" in result.html
-            )
+    table = result.html.split("<thead>", 1)[1].split("</table>", 1)[0]
+    headers, body = table.split("</thead>", 1)
+    assert 'data-key="Total sequences"' in headers
 
-    assert f"var(--checkv-light-{total_index})" in result.html
-    assert f"var(--checkv-dark-{total_index})" in result.html
+    for row in body.split("<tr>")[1:]:
+        cells = row.split("<td")[1:]
+        assert len(cells) == len(QUALITY_ORDER) + 2
+
+        for index, quality in enumerate(QUALITY_ORDER, start=1):
+            token = QUALITY_TOKENS[quality]
+            assert f"--coda-table-color: var(--coda-{token});" in cells[index]
+
+        assert "--coda-table-color: var(--coda-series-1);" in cells[-1]
 
 
 @pytest.mark.parametrize(
     ("digits", "expected"),
     [(None, "95.125"), (0, "95"), (2, "95.12")],
 )
-def test_table_rounding_does_not_change_bar_width(
+def test_table_rounding_does_not_change_bar_fraction(
     tmp_path: Path,
     digits: int | None,
     expected: str,
@@ -469,7 +470,8 @@ def test_table_rounding_does_not_change_bar_width(
     )
 
     assert f">{expected}</span>" in page
-    assert "width: 95.125%;" in page
+    assert "--coda-table-fraction: 0.95125;" in page
+    assert 'data-raw="95.125" data-sort-rank="0"' in page
     assert 'data-type="numeric"' in page
 
 
@@ -484,7 +486,7 @@ def test_table_escapes_labels_and_non_numeric_cells(tmp_path: Path) -> None:
     assert "Extra &lt;header&gt; &amp; &quot;quoted&quot;" in page
     assert "&lt;value&gt;&amp;" in page
     assert 'data-type="text"' in page
-    assert 'class="coda-bio-checkv__bar"' not in page
+    assert 'class="coda-table__decoration"' not in page
 
 
 def test_table_rejects_mismatched_shapes(tmp_path: Path) -> None:
@@ -617,3 +619,83 @@ def test_cli_build_multi_components_and_repeated_chart(tmp_path: Path) -> None:
     assert "Column not supplied" in page
     assert "Plotly.newPlot" in page
     assert "warning &amp; detail" in page
+
+
+def test_literal_identifiers_and_metadata_are_not_inferred(tmp_path: Path) -> None:
+    ctx = context(tmp_path, {})
+    page = decorated_table_html(
+        ctx,
+        (
+            Column("Contig"),
+            Column("Future metadata"),
+            Column("Length", bars=True),
+        ),
+        (
+            (
+                CheckvCell("1.20"),
+                CheckvCell("123.456"),
+                CheckvCell("10", 10),
+            ),
+        ),
+        policy=TablePolicy(round_digits=0),
+    )
+
+    assert 'data-key="Contig" data-type="text"' in page
+    assert 'data-key="Future metadata" data-type="text"' in page
+    assert ">1.20</span>" in page
+    assert ">123.456</span>" in page
+    assert page.count('class="coda-table__decoration"') == 1
+
+
+def test_numeric_missing_values_preserve_distinct_source_text(
+    tmp_path: Path,
+) -> None:
+    ctx = context(tmp_path, {})
+    page = decorated_table_html(
+        ctx,
+        (Column("Value", bars=True),),
+        (
+            (CheckvCell("10", 10),),
+            (CheckvCell("NA"),),
+            (CheckvCell("Column not supplied"),),
+        ),
+    )
+
+    assert 'data-key="Value" data-type="numeric"' in page
+    assert 'data-raw="10" data-sort-rank="0"' in page
+    assert 'data-raw="NA" data-missing="true"' in page
+    assert 'data-raw="Column not supplied" data-missing="true"' in page
+    assert page.count('class="coda-table__decoration"') == 1
+
+
+def test_mixed_row_scales_preserve_fixed_percentage_maximum(
+    tmp_path: Path,
+) -> None:
+    ctx = context(tmp_path, {})
+    page = decorated_table_html(
+        ctx,
+        (
+            Column("Metric"),
+            Column("A", bars=True),
+            Column("B", bars=True),
+        ),
+        (
+            (
+                CheckvCell("Sequence count"),
+                CheckvCell("1", 1),
+                CheckvCell("3", 3),
+            ),
+            (
+                CheckvCell("Percentage"),
+                CheckvCell("25", 25),
+                CheckvCell("75", 75),
+            ),
+        ),
+        row_maxima=(3, 100),
+    )
+
+    count_row, percentage_row = page.split("<tbody>", 1)[1].split("<tr>")[1:]
+    assert "--coda-table-fraction: 0.333333;" in count_row
+    assert "--coda-table-fraction: 1;" in count_row
+    assert "--coda-table-fraction: 0.25;" in percentage_row
+    assert "--coda-table-fraction: 0.75;" in percentage_row
