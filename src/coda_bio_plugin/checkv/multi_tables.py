@@ -52,8 +52,9 @@ def counts_table_html(
                 "Not available" if methods and category == "NA" else category,
                 bars=True,
                 token=None if methods else QUALITY_TOKENS[category],
+                series_index=index if methods else None,
             )
-            for category in categories
+            for index, category in enumerate(categories)
         ),
         Column("Total sequences", bars=True, series_index=0),
     )
