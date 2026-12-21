@@ -14,6 +14,7 @@ from coda_bio_plugin.plugin import get_plugin
 from coda_bio_plugin.quast import rendering
 from coda_bio_plugin.quast.components import QUAST_COMPONENTS
 from coda_bio_plugin.quast.parser import QuastParseError
+from coda_bio_plugin.shared.component_assets import BIO_TABLE_CSS, BIO_TABLE_JS
 from coda_bio_plugin.shared.rendering import TablePolicy
 
 EXPECTED_IDS = {
@@ -49,10 +50,13 @@ def placement() -> PlacementInfo:
 def test_component_roster_and_assets() -> None:
     assert {component.id for component in QUAST_COMPONENTS} == EXPECTED_IDS
     assert len(QUAST_COMPONENTS) == len(EXPECTED_IDS)
+
     for component in QUAST_COMPONENTS:
-        assert component.css
-        assert "coda-bio-quast__cell" in component.css
-        assert component.js
+        assert component.css == BIO_TABLE_CSS
+        assert component.css is not None
+        assert ".coda-table__decoration" in component.css
+        assert "coda-bio-quast__cell" not in component.css
+        assert component.js == BIO_TABLE_JS
 
 
 def test_plugin_registers_all_quast_components_and_verifiers() -> None:

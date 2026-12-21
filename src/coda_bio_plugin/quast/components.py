@@ -12,7 +12,6 @@ from workflow_coda.components import (
 )
 from workflow_coda.context import RenderContext
 
-from ..shared.assets import load_css
 from ..shared.component_assets import BIO_TABLE_CSS, BIO_TABLE_JS
 from .rendering import render_reference_heatmap, render_report_table
 
@@ -20,15 +19,7 @@ _MAIN: Final[frozenset[str]] = frozenset({"bio.quast_report"})
 _MISASSEMBLIES: Final[frozenset[str]] = _MAIN | {"bio.quast_misassemblies_report"}
 _UNALIGNED: Final[frozenset[str]] = _MAIN | {"bio.quast_unaligned_report"}
 _CONTIGUITY: Final[re.Pattern[str]] = re.compile(r"(?:N|NG|NA|NGA|L|LG|LA|LGA)[0-9]+")
-QUAST_TABLE_CSS: Final[str] = (
-    BIO_TABLE_CSS
-    + "\n"
-    + load_css(
-        "coda_bio_plugin",
-        "assets/quast.css",
-        distribution="coda-bio-plugin",
-    )
-)
+QUAST_TABLE_CSS: Final[str] = BIO_TABLE_CSS
 
 _ALIGNMENT_METRICS: Final[frozenset[str]] = frozenset(
     {
