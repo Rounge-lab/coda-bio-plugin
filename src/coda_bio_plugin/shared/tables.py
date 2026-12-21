@@ -1,18 +1,14 @@
-"""Tables using the installed workflow-coda core helpers.
-
-This private integration must be tested when workflow-coda is upgraded.
-"""
+"""Complete bio tables rendered through workflow-coda's public API."""
 
 from workflow_coda.context import RenderContext
-from workflow_coda.core.table import (
-    _assemble_markup,
-    _controls_bar,
-    _RenderedTable,
-    _sort_icons_html,
-    _TableSpec,
+from workflow_coda.core.table_parameters import TableValuePolicy
+from workflow_coda.core.table_rendering import (
+    TableColumn,
+    TablePolicy,
 )
-
-from .numbers import format_table_value
+from workflow_coda.core.table_rendering import (
+    table_html as core_table_html,
+)
 
 
 def table_html(
@@ -25,33 +21,26 @@ def table_html(
     copy_rows: str = "all",
     round_digits: int | None = None,
 ) -> str:
-    """Render complete rows with optional viewport and numeric formatting."""
+    """Render complete source rows with optional display rounding.
+
+    ``artifact_type`` is retained for caller compatibility. Artifact
+    resolution and parsing belong to the tool-specific adapter.
+    """
     if not headers:
         return ""
 
-    display_rows = (
-        rows
-        if round_digits is None
-        else tuple(
-            tuple(format_table_value(cell, round_digits) for cell in row)
-            for row in rows
-        )
-    )
-    rendered = _RenderedTable(labels=headers, rows=display_rows)
-    spec = _TableSpec(
-        artifact_type=artifact_type,
-        sep="\t",
-        header=True,
-        columns=None,
-        caption=None,
-        column_widths=None,
-        max_visible_rows=max_visible_rows,
-        copy_rows=copy_rows,
-    )
-    return _assemble_markup(
-        rendered,
-        spec=spec,
-        sort_icons=_sort_icons_html(context),
-        controls_bar=_controls_bar(context),
-        column_group="",
+    return core_table_html(
+        context,
+        tuple(TableColumn(label) for label in headers),
+        rows,
+        policy=TablePolicy(
+            values=TableValuePolicy(
+                round_digits=round_digits,
+                # Preserve literal bio metadata tokens such as "None"
+                # and "NA" until adapters explicitly choose otherwise.
+                keep_default_na=False,
+            ),
+            max_visible_rows=max_visible_rows,
+            copy_rows=copy_rows,
+        ),
     )

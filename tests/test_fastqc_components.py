@@ -623,3 +623,31 @@ def test_fastqc_table_uses_unrestricted_core_table_policy(
     assert "coda-table__caption" not in outcome.html
     assert ('<p class="coda-bio-fastqc__caption">Author caption</p>') in outcome.html
     assert outcome.html.count("Author caption") == 1
+
+
+def test_fastqc_table_retains_original_values_and_numeric_ranks(
+    tmp_path: Path,
+) -> None:
+    ctx = context(
+        tmp_path,
+        "##FastQC\t1\n"
+        ">>Basic Statistics\tpass\n"
+        "#Measure\tValue\tExtra\n"
+        "Filename\tsample.fastq.gz\t10.14\n"
+        "Encoding\tSanger / Illumina 1.9\t10.11\n"
+        ">>END_MODULE\n",
+    )
+
+    outcome = render(
+        ctx,
+        "bio.fastqc_basic_statistics",
+        {"artifact": TYPE},
+    )
+
+    assert outcome.status is ComponentStatus.OK
+    assert outcome.html is not None
+    assert 'data-key="Extra" data-type="numeric"' in outcome.html
+    assert 'data-raw="10.14" data-sort-rank="1"' in outcome.html
+    assert 'data-raw="10.11" data-sort-rank="0"' in outcome.html
+    assert '<span class="coda-table__value">10.14</span>' in outcome.html
+    assert '<span class="coda-table__value">10.11</span>' in outcome.html
