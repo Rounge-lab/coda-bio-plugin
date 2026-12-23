@@ -371,3 +371,5 @@ reconstruct a multi-reference analysis.
 
 `Open the example report in a separate page
 <../../_static/previews/quast.html>`_.
+
+:download:`Download source layout.yaml <../../../examples/quast/layout.yaml>`

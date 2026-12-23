@@ -341,3 +341,5 @@ visible-row copying.
 
 `Open the example report in a separate page
 <../../_static/previews/fastqc.html>`_.
+
+:download:`Download source layout.yaml <../../../examples/fastqc/layout.yaml>`

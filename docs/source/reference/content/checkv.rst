@@ -313,3 +313,5 @@ copying, pooled length distributions, and scatter source disclosure.
 
 `Open the example report in a separate page
 <../../_static/previews/checkv.html>`_.
+
+:download:`Download source layout.yaml <../../../examples/checkv/layout.yaml>`
