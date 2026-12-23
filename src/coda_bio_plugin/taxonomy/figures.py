@@ -2,6 +2,7 @@
 
 import html
 
+from workflow_coda.artifact_store import JsonValue
 from workflow_coda.theme import Theme, ThemePair
 
 from ..community.hierarchy import HierarchyAbundance
@@ -37,28 +38,33 @@ def sunburst_unavailable_message(
 def _references(
     pair: ThemePair,
     report: HierarchyAbundance,
+    *,
+    color_rank: str,
 ) -> tuple[str, ...]:
-    """Assign stable cyclic series references in parent-before-child order.
+    """Color selected-rank taxa and inherit their colors below them.
 
-    Taxon nodes establish assigned colors. Feature and record terminals
-    inherit their parent's assignment. Explicit unknown nodes remain muted.
+    Nodes above the selected rank, skipped-rank branches, and explicit
+    unknown taxonomy remain muted until an actual color anchor exists.
     """
     nodes = {node.node_id: node for node in report.profile.nodes}
     references: dict[str, str] = {}
-    palette_length = len(pair.light.series)
     assigned_index = 0
+    palette_length = len(pair.light.series)
 
     for abundance in report.nodes:
         node = nodes[abundance.node_id]
-        if node.kind == "taxon":
+        inherited = (
+            references[node.parent_id] if node.parent_id is not None else "muted"
+        )
+
+        if node.kind in ("root", "unknown"):
+            reference = "muted"
+        elif node.kind == "taxon" and node.rank == color_rank:
             reference = f"series-{assigned_index % palette_length + 1}"
             assigned_index += 1
-        elif node.kind in ("root", "unknown"):
-            reference = "muted"
         else:
-            reference = (
-                references[node.parent_id] if node.parent_id is not None else "muted"
-            )
+            reference = inherited
+
         references[node.node_id] = reference
 
     return tuple(references[abundance.node_id] for abundance in report.nodes)
@@ -68,7 +74,7 @@ def _trace_updates(
     theme: Theme,
     references: tuple[str, ...],
 ) -> TraceUpdates:
-    colors = [
+    colors: list[JsonValue] = [
         theme.resolve_color("bio.taxonomy_sunburst", reference)
         for reference in references
     ]
@@ -76,7 +82,10 @@ def _trace_updates(
         {
             "marker.colors": colors,
             "marker.line.color": theme.colors["surface"],
-            "insidetextfont.color": [theme.text_on(color) for color in colors],
+            "insidetextfont.color": [
+                theme.text_on(theme.resolve_color("bio.taxonomy_sunburst", reference))
+                for reference in references
+            ],
             "insidetextfont.family": theme.font_body,
             "outsidetextfont.color": theme.text_on(theme.colors["surface"]),
             "outsidetextfont.family": theme.font_body,
@@ -87,6 +96,8 @@ def _trace_updates(
 def build_sunburst(
     pair: ThemePair,
     report: HierarchyAbundance,
+    *,
+    color_rank: str,
 ) -> FigureResult:
     """Draw each established direct contribution once.
 
@@ -94,6 +105,12 @@ def build_sunburst(
     and descendants. Reported clade totals are hover information, not
     additional plotted mass.
     """
+    rank_keys = tuple(rank.key for rank in report.profile.ranks)
+    if color_rank not in rank_keys:
+        raise ValueError(
+            f"Taxonomy sunburst: color_rank {color_rank!r} is not "
+            f"declared; available ranks are {rank_keys!r}"
+        )
     if sunburst_unavailable_message("bio.taxonomy_sunburst", report):
         raise ValueError("Taxonomy sunburst requires established hierarchy abundance")
     if not any(
@@ -104,7 +121,7 @@ def build_sunburst(
 
     go = plotly(subject="Taxonomy")
     nodes = {node.node_id: node for node in report.profile.nodes}
-    references = _references(pair, report)
+    references = _references(pair, report, color_rank=color_rank)
     binding = bind_theme(
         pair,
         lambda theme: _trace_updates(theme, references),

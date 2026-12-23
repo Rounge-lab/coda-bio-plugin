@@ -12,6 +12,7 @@ from ..community.hierarchy import (
 )
 from ..community.validation import CommunityValidationError
 from ..shared.rendering import RenderSpec
+from ..shared.rendering import caption_html as shared_caption_html
 from .abundance_parser import (
     FORMAT as ABUNDANCE_FORMAT,
 )
@@ -26,6 +27,15 @@ from .nodes_parser import (
     TaxonomyNodesParseError,
     parse_taxonomy_nodes,
 )
+
+
+def paragraph(text: str) -> str:
+    """Render supporting annotations in the shared muted style."""
+    return f'<p class="coda-bio__explanation">{html.escape(text)}</p>'
+
+
+def caption_html(caption: str | None) -> str:
+    return shared_caption_html(caption, namespace="coda-bio")
 
 
 def read_report(
@@ -71,16 +81,6 @@ def read_report(
             f"({spec.artifact_type!r}) is not valid "
             f"{format_name} data: {exc}"
         ) from exc
-
-
-def paragraph(text: str) -> str:
-    """Render plugin-owned explanatory text without additional styling."""
-    return f"<p>{html.escape(text)}</p>"
-
-
-def caption_html(caption: str | None) -> str:
-    """Render the author's optional caption."""
-    return "" if caption is None else paragraph(caption)
 
 
 def profile_scope_html(report: HierarchyAbundance) -> str:

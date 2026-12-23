@@ -1,0 +1,15 @@
+# schema_version=1.0
+# ranks=domain,phylum,genus
+# units=percent
+# denominator=supplied_features
+# completeness=complete
+feature_id	domain	phylum	genus	abundance
+feature-001	Bacteria	Bacillota	Bacillus	20
+feature-002	Bacteria	Bacillota	Bacillus	5
+feature-003	Bacteria	Bacillota	Enterococcus	15
+feature-004	Bacteria	Pseudomonadota	Escherichia	20
+feature-005	Bacteria	Pseudomonadota	Pseudomonas	10
+feature-006	Bacteria	Actinomycetota	Streptomyces	10
+feature-007	Bacteria	Bacillota		10
+feature-008	Bacteria		Example genus with skipped phylum	5
+feature-009				5

@@ -1,0 +1,51 @@
+schema_version: "0.5.0"
+title: Taxonomy component preview
+theme:
+  light: crcbiome-light
+  dark: crcbiome-dark
+tabs:
+  - title: Single profile
+    components:
+      - id: bio.taxonomy_sunburst
+        parameters:
+          artifact: org.example.taxonomy
+          color_rank: phylum
+          caption: >-
+            Synthetic composition for presentation only, not measured
+            biological data. Two features share the Bacillus lineage.
+            Some features have incomplete or absent taxonomy.
+
+      - id: bio.taxonomy_table
+        parameters:
+          artifact: org.example.taxonomy
+          max_visible_rows: 12
+          copy_rows: all
+          round_digits: 3
+          caption: >-
+            Complete common-representation nodes and observations.
+            Structural nodes are retained alongside source features.
+
+  - title: Multi-profile comparison
+    components:
+      - id: bio.taxonomy_multi_abundance
+        parameters:
+          artifact: "org.example.taxonomy.{sample}"
+          dimension: sample
+          rank: genus
+          top_n: 3
+          caption: >-
+            Replicas A, B, and C reference the same verified synthetic
+            composition. They are not independent biological samples.
+            Use the rank dropdown to inspect domain, phylum, and genus.
+            Remaining assigned genera are grouped into Other assigned taxa.
+
+      - id: bio.taxonomy_table
+        parameters:
+          artifact: "org.example.taxonomy.{sample}"
+          dimension: sample
+          max_visible_rows: 12
+          copy_rows: all
+          round_digits: 3
+          caption: >-
+            The same complete table presentation, prefixed with sample
+            identity. All three replicas contain identical source values.
