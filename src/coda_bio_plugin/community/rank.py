@@ -95,7 +95,7 @@ def _lineage(
 
     while current is not None:
         node = nodes[current]
-        if node.kind not in ("root", "feature"):
+        if node.kind not in ("root", "feature", "record"):
             result.append(current)
         current = node.parent_id
 

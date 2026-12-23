@@ -69,12 +69,27 @@ def _ranks(profile: TaxonomyProfile) -> dict[str, int]:
     return positions
 
 
+def _record_fields(node: TaxonomyNode) -> None:
+    if any(
+        value is not None
+        for value in (
+            node.rank,
+            node.taxon_id,
+            node.taxonomy_namespace,
+            node.feature_id,
+        )
+    ):
+        raise _fail(
+            f"record node {node.node_id!r} must not carry rank or external identity"
+        )
+
+
 def _node_fields(node: TaxonomyNode, ranks: dict[str, int]) -> None:
     _text(node.node_id, "node_id")
     _text(node.label, f"node {node.node_id!r} label")
     _choice(
         node.kind,
-        ("root", "taxon", "feature", "unknown"),
+        ("root", "taxon", "feature", "unknown", "record"),
         f"node {node.node_id!r} kind",
     )
 
@@ -96,6 +111,8 @@ def _node_fields(node: TaxonomyNode, ranks: dict[str, int]) -> None:
         _root_fields(node)
     elif node.kind == "feature":
         _feature_fields(node)
+    elif node.kind == "record":
+        _record_fields(node)
     elif node.feature_id is not None:
         raise _fail(f"node {node.node_id!r}: feature_id requires kind 'feature'")
 
@@ -156,8 +173,11 @@ def _parents(nodes: dict[str, TaxonomyNode]) -> None:
             raise _fail(f"non-root node {node.node_id!r} requires a parent")
         if node.parent_id not in nodes:
             raise _fail(f"node {node.node_id!r} has unknown parent {node.parent_id!r}")
-        if nodes[node.parent_id].kind == "feature":
-            raise _fail(f"node {node.node_id!r} has a feature node as its parent")
+        if nodes[node.parent_id].kind in ("feature", "record"):
+            raise _fail(
+                f"node {node.node_id!r} has a terminal record or feature "
+                "node as its parent"
+            )
 
 
 def _hierarchy_order(

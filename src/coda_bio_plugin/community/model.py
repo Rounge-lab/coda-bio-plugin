@@ -24,7 +24,7 @@ type ProfileCompleteness = Literal["complete", "subset", "unknown"]
 
 type ObservationKind = Literal["direct", "clade"]
 
-type NodeKind = Literal["root", "taxon", "feature", "unknown"]
+type NodeKind = Literal["root", "taxon", "feature", "record", "unknown"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

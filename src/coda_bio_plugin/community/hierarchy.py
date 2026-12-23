@@ -51,6 +51,10 @@ class NodeAbundance:
 
     reported_total and reported_direct preserve source constraints;
     presence flags distinguish absent records from explicit missingness.
+
+    known_total is a lower bound established from reported clade totals
+    or known non-overlapping mass. It remains available when total is
+    unavailable. When total is established, known_total equals total.
     """
 
     node_id: str
@@ -61,6 +65,7 @@ class NodeAbundance:
     has_total_observation: bool
     has_direct_observation: bool
     direct_is_residual: bool
+    known_total: float
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -84,6 +89,23 @@ def _sum(values: list[float], node_id: str) -> float:
     if not math.isfinite(result):
         raise _error(node_id, "abundance sum is not finite")
     return result
+
+
+def _comparison_allowance(
+    left: float,
+    right: float,
+    source_tolerance: float,
+) -> float:
+    """Combine source rounding tolerance with a tiny arithmetic allowance.
+
+    Eight representable floating-point steps at the comparison's scale
+    accommodate summation/subtraction noise. Unlike a conventional
+    relative tolerance, this does not broadly relax abundance checks.
+
+    Source tolerance remains absolute and in the profile's units.
+    """
+    arithmetic = 8 * max(math.ulp(left), math.ulp(right))
+    return max(source_tolerance, arithmetic)
 
 
 def _tree(
@@ -117,19 +139,23 @@ def _residual(
     notes: list[str],
 ) -> float:
     difference = total - child_total
-    if difference < -tolerance:
+    allowance = _comparison_allowance(total, child_total, tolerance)
+
+    if difference < -allowance:
         raise _error(
             node_id,
             f"reported clade total {total} is smaller than "
             f"the represented child total {child_total}",
         )
+
     if difference < 0:
         notes.append(
             f"Node {node_id!r}: a negative residual of {difference} "
-            "was treated as zero within the adapter's rounding tolerance; "
-            "the reported clade total is unchanged."
+            "was treated as zero within the comparison allowance "
+            f"of {allowance}; the reported clade total is unchanged."
         )
         return 0.0
+
     return difference
 
 
@@ -145,13 +171,16 @@ def _check_constraints(
         [known_children] + ([direct] if direct is not None else []),
         node_id,
     )
-    if known_mass > total + tolerance:
+    allowance = _comparison_allowance(total, known_mass, tolerance)
+
+    if known_mass > total and known_mass - total > allowance:
         raise _error(
             node_id,
             f"known direct and child mass {known_mass} exceeds "
             f"reported clade total {total}",
         )
-    if children_complete and direct is not None and abs(known_mass - total) > tolerance:
+
+    if children_complete and direct is not None and abs(known_mass - total) > allowance:
         raise _error(
             node_id,
             f"reported direct and child mass {known_mass} does not match "
@@ -174,10 +203,9 @@ def _reconcile_node(
     reported_direct = observations.get(direct_key)
     reported_total = observations.get(total_key)
 
-    child_values = [resolved[child].total for child in child_ids]
-    children_complete = all(value is not None for value in child_values)
+    children_complete = all(resolved[child].total is not None for child in child_ids)
     known_children = _sum(
-        [value for value in child_values if value is not None],
+        [resolved[child].known_total for child in child_ids],
         node_id,
     )
 
@@ -202,21 +230,30 @@ def _reconcile_node(
                 notes,
             )
             residual = True
+
         total = reported_total
+        known_total = reported_total
     else:
         if not has_direct and policy.absent_direct_is_zero:
             direct = 0.0
 
+        known_total = _sum(
+            [known_children] + ([direct] if direct is not None else []),
+            node_id,
+        )
+
         # Explicitly unavailable clade values remain unavailable even
-        # when another set of observations could reconstruct a total.
+        # when other observations establish a lower bound or could
+        # reconstruct their numerical total.
         if has_total or direct is None or not children_complete:
             total = None
         else:
-            total = _sum([direct, known_children], node_id)
+            total = known_total
 
     return NodeAbundance(
         node_id=node_id,
         total=total,
+        known_total=known_total,
         direct=direct,
         reported_total=reported_total,
         reported_direct=reported_direct,
@@ -224,6 +261,30 @@ def _reconcile_node(
         has_direct_observation=has_direct,
         direct_is_residual=residual,
     )
+
+
+def _check_bound(
+    abundance: NodeAbundance,
+    maximum: float | None,
+    tolerance: float,
+) -> None:
+    """Check established subtree mass against the supplied units' bound.
+
+    Lower bounds are checked too: an unavailable total cannot hide
+    already-established mass exceeding the denominator.
+    """
+    if maximum is None:
+        return
+
+    value = abundance.known_total
+    allowance = _comparison_allowance(value, maximum, tolerance)
+    if value > maximum and value - maximum > allowance:
+        raise _error(
+            abundance.node_id,
+            f"established subtree mass {value} exceeds "
+            f"the units' maximum {maximum} "
+            f"(comparison allowance {allowance})",
+        )
 
 
 def build_hierarchy(
@@ -243,6 +304,11 @@ def build_hierarchy(
     The resulting view may contain missing values. Visualization
     capability checks must decide whether a complete drawable hierarchy
     can be constructed.
+
+    Established totals and lower bounds must not exceed one for fraction
+    profiles or one hundred for percent profiles, apart from the declared
+    source tolerance and a small floating-point comparison allowance.
+    Count profiles have no universal upper bound.
     """
     validate_profile(profile, bound_tolerance=policy.tolerance)
     _, children, order = _tree(profile)
@@ -254,8 +320,14 @@ def build_hierarchy(
     resolved: dict[str, NodeAbundance] = {}
     notes: list[str] = []
 
+    maximum = {
+        "fraction": 1.0,
+        "percent": 100.0,
+        "count": None,
+    }[profile.units]
+
     for node_id in reversed(order):
-        resolved[node_id] = _reconcile_node(
+        abundance = _reconcile_node(
             node_id,
             children[node_id],
             resolved,
@@ -263,6 +335,8 @@ def build_hierarchy(
             policy,
             notes,
         )
+        _check_bound(abundance, maximum, policy.tolerance)
+        resolved[node_id] = abundance
 
     return HierarchyAbundance(
         profile=profile,
