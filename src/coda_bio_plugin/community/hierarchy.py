@@ -111,7 +111,7 @@ def _comparison_allowance(
 def _tree(
     profile: TaxonomyProfile,
 ) -> tuple[str, dict[str, list[str]], tuple[str, ...]]:
-    children = {node.node_id: [] for node in profile.nodes}
+    children: dict[str, list[str]] = {node.node_id: [] for node in profile.nodes}
     root: str | None = None
 
     for node in profile.nodes:
