@@ -14,6 +14,8 @@ from .fastqc.multi_components import FASTQC_MULTI_COMPONENTS
 from .fastqc.verifier import FASTQC_VERIFIER
 from .quast.components import QUAST_COMPONENTS
 from .quast.verifier import QUAST_VERIFIERS
+from .taxonomy.components import TAXONOMY_COMPONENTS
+from .taxonomy.verifier import TAXONOMY_VERIFIERS
 
 SUPPORTED_MANIFEST_SCHEMA_VERSIONS = {"0.5.0"}
 
@@ -39,11 +41,13 @@ def get_plugin() -> ReportPlugin:
             + QUAST_COMPONENTS
             + CHECKV_COMPONENTS
             + CHECKV_MULTI_COMPONENTS
+            + TAXONOMY_COMPONENTS
         ),
         artifact_verifiers=(
             FASTQC_VERIFIER,
             FASTP_VERIFIER,
             *QUAST_VERIFIERS,
             CHECKV_VERIFIER,
+            *TAXONOMY_VERIFIERS,
         ),
     )

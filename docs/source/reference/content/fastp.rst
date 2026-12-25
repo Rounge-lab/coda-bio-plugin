@@ -451,3 +451,5 @@ Each generated synthetic artifact is verified before the preview is built.
 
 `Open the example report in a separate page
 <../../_static/previews/fastp.html>`_.
+
+:download:`Download source layout.yaml <../../../examples/fastp/layout.yaml>`

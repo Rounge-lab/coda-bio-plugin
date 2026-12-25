@@ -165,7 +165,11 @@ docs-preview-fastp = { cmd = "workflow-coda build docs/examples/fastp/verified-m
 docs-quast-verify = { cmd = "python docs/examples/quast/prepare_preview.py" }
 docs-preview-quast = { cmd = "workflow-coda build docs/examples/quast/verified-manifest.json docs/examples/quast/layout.yaml -o docs/source/_static/previews/quast.html", depends-on = ["docs-preview-dir", "docs-quast-verify"] }
 
-docs-previews = { depends-on = ["docs-preview-fastqc", "docs-preview-fastp", "docs-preview-quast", "docs-preview-checkv"] }
+docs-taxonomy-verify = { cmd = "workflow-coda verify verified-manifest.json abundance.tsv --id taxonomy --type org.example.taxonomy --format bio.taxonomy_abundance --schema-version 1.0 --producer-name \"Synthetic taxonomy example\" --producer-version 1.0", cwd = "docs/examples/taxonomy" }
+docs-taxonomy-multi-prepare = { cmd = "python docs/examples/taxonomy/prepare_multi_preview.py", depends-on = ["docs-taxonomy-verify"] }
+docs-preview-taxonomy = { cmd = "workflow-coda build docs/examples/taxonomy/verified-manifest.json docs/examples/taxonomy/layout.yaml -o docs/source/_static/previews/taxonomy.html", depends-on = ["docs-preview-dir", "docs-taxonomy-multi-prepare"] }
+
+docs-previews = { depends-on = ["docs-preview-fastqc", "docs-preview-fastp", "docs-preview-quast", "docs-preview-checkv", "docs-preview-taxonomy"] }
 docs = { cmd = "sphinx-build -M html ./source ./build --fail-on-warning", cwd = "docs", depends-on = ["docs-previews"] }
 
 docs-clean-previews = "python -c \"from pathlib import Path; [p.unlink() for p in Path('docs/source/_static/previews').glob('*.html')]\""
