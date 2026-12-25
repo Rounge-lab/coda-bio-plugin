@@ -23,3 +23,6 @@ docs/examples/*/*verified-manifest.json
 /docs/examples/quast/verified-manifest.json
 # Generated Fastp demo artifacts
 docs/examples/fastp/fastp-variant-*
+# Generated taxonomy artifacts
+docs/examples/taxonomy/*.tsv
+docs/examples/taxonomy/*.json

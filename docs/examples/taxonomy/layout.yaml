@@ -6,14 +6,17 @@ theme:
 tabs:
   - title: Single profile
     components:
-      - id: bio.taxonomy_sunburst
-        parameters:
-          artifact: org.example.taxonomy
-          color_rank: phylum
-          caption: >-
-            Synthetic composition for presentation only, not measured
-            biological data. Two features share the Bacillus lineage.
-            Some features have incomplete or absent taxonomy.
+      - type: states
+        dimension: sample
+        children:
+          - id: bio.taxonomy_sunburst
+            parameters:
+              artifact: org.example.taxonomy
+              color_rank: phylum
+              caption: >-
+                Synthetic composition for presentation only, not measured
+                biological data. Two features share the Bacillus lineage.
+                Some features have incomplete or absent taxonomy.
 
       - id: bio.taxonomy_table
         parameters:
@@ -32,12 +35,11 @@ tabs:
           artifact: "org.example.taxonomy.{sample}"
           dimension: sample
           rank: genus
-          top_n: 3
+          top_n: 20
           caption: >-
-            Replicas A, B, and C reference the same verified synthetic
-            composition. They are not independent biological samples.
-            Use the rank dropdown to inspect domain, phylum, and genus.
-            Remaining assigned genera are grouped into Other assigned taxa.
+            Expanded synthetic comparison without assigned-taxon grouping
+            for these fixtures. Visible segments show established values.
+            Baseline crosses mark incomplete compositions, not zero abundance.
 
       - id: bio.taxonomy_table
         parameters:
@@ -47,5 +49,7 @@ tabs:
           copy_rows: all
           round_digits: 3
           caption: >-
-            The same complete table presentation, prefixed with sample
-            identity. All three replicas contain identical source values.
+            Inspect the synthetic profiles side by side. Reported zero,
+            unavailable abundance, and absent taxonomy categories are distinct.
+            The residual profile contains 20 percent mass assigned to Bacillota
+            but not resolved into its supplied descendants.

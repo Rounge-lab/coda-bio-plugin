@@ -33,12 +33,13 @@ def _references(
     comparison: TaxonomyComparison,
     palette_length: int,
 ) -> tuple[tuple[str, ...], ...]:
-    """Assign colors once, retaining stable category identities."""
-    assigned: dict[tuple[str, ...], str] = {}
+    """Assign an independent categorical palette to each rank."""
     references: list[tuple[str, ...]] = []
 
     for rank in comparison.ranks:
+        assigned: dict[tuple[str, ...], str] = {}
         current: list[str] = []
+
         for category in rank.categories:
             if category.kind in ("unknown", "unresolved", "other"):
                 reference = "muted"
@@ -111,10 +112,7 @@ def build_multi_abundance(
         for category_index, category in enumerate(rank.categories):
             figure.add_trace(
                 go.Bar(
-                    x=[
-                        category.values[index] if complete[index] else None
-                        for index in range(len(labels))
-                    ],
+                    x=list(category.values),
                     y=labels,
                     orientation="h",
                     name=html.escape(category.label),
@@ -155,14 +153,16 @@ def build_multi_abundance(
                     "size": 9,
                     "color": pair.light.colors["muted"],
                 },
-                name="Composition unavailable",
+                name="Incomplete composition",
                 showlegend=False,
                 visible=rank.rank == initial_rank,
                 hovertemplate=(
                     "Profile: %{y}<br>"
                     f"Rank: {html.escape(rank.label)}<br>"
-                    "Composition unavailable: categories are missing, "
-                    "absent, or no abundance categories were established."
+                    "Composition incomplete: at least one displayed "
+                    "category is absent or unavailable, or no categories "
+                    "were established. Any visible segments show only "
+                    "established category values, not a complete profile total."
                     "<extra></extra>"
                 ),
             )
@@ -227,7 +227,8 @@ def build_multi_abundance(
         "Rank-switching stacked taxonomy abundance chart for "
         f"{len(labels)} profiles in {comparison.units}, "
         f"with {len(ranks)} rank views. "
-        "Incomplete compositions are left blank and marked at baseline; "
-        f"{incomplete_count} profile-rank views are unavailable."
+        "Established category values are displayed without normalization. "
+        "Incomplete compositions are marked at baseline; "
+        f"{incomplete_count} profile-rank views are incomplete."
     )
     return figure, description, binding
