@@ -26,3 +26,5 @@ docs/examples/fastp/fastp-variant-*
 # Generated taxonomy artifacts
 docs/examples/taxonomy/*.tsv
 docs/examples/taxonomy/*.json
+# Generated annotation artifacts
+docs/examples/annotation/*.gb

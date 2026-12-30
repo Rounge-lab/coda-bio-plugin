@@ -1,0 +1,99 @@
+schema_version: "0.5.0"
+title: Genome annotation component preview
+theme:
+  light: crcbiome-light
+  dark: crcbiome-dark
+
+tabs:
+  - title: Record inventory
+    components:
+      - id: bio.annotation_overview
+        parameters:
+          artifact: org.example.annotations
+          max_visible_rows: 12
+          copy_rows: all
+          caption: >-
+            Synthetic presentation fixtures, not measured biological data.
+            The artifact contains one circular and one linear record.
+            The linear record has a declared length but undefined sequence
+            content.
+
+      - id: bio.annotation_table
+        parameters:
+          artifact: org.example.annotations
+          max_visible_rows: 12
+          copy_rows: all
+          caption: >-
+            Every source feature from both records is retained.
+            Inspect the qualifier disclosure for multiple values,
+            empty presence-style qualifiers, and complete notes.
+
+  - title: Linear annotation plots
+    components:
+      - id: bio.genome_annotation
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_circular.1
+          layout: linear
+          feature_types: [CDS, tRNA, misc_feature]
+          group_by: type
+          tick_step: 1000
+          caption: >-
+            Circular topology is reported metadata; this is a linear
+            presentation. The origin-spanning CDS remains two associated
+            parts at opposite ends of the axis. Overlapping forward
+            features occupy separate lanes.
+
+      - id: bio.genome_annotation
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_circular.1
+          feature_types: [CDS, tRNA, misc_feature]
+          group_by: qualifier:function
+          caption: >-
+            Functional categories are supplied explicitly by this synthetic
+            fixture, not inferred from product names. Missing qualifiers
+            use the Not supplied group. A multivalued function qualifier
+            forms its own category.
+
+      - id: bio.genome_annotation
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_circular.1
+          feature_types: [CDS, tRNA, misc_feature]
+          group_by: strand
+          caption: >-
+            Colors represent reported strand categories. Direction remains
+            visible through arrow geometry rather than color alone.
+
+  - title: Undefined sequence content
+    components:
+      - id: bio.genome_annotation
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_linear.1
+          feature_types: [CDS, rRNA]
+          group_by: type
+          caption: >-
+            Annotation plotting requires usable length and locations,
+            not defined nucleotide sequence content.
+
+      - id: bio.genome_annotation
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_linear.1
+          feature_types: [CDS, rRNA]
+          group_by: qualifier:function
+          caption: >-
+            No selected feature in this record supplies a function
+            qualifier. The component should display an explicit notice.
+
+      - id: bio.annotation_table
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_linear.1
+          max_visible_rows: 8
+          copy_rows: all
+          caption: >-
+            Exact record selection limits the table to this record.
+            The pseudo qualifier is retained as an empty supplied value.
