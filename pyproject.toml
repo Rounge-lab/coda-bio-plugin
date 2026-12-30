@@ -14,6 +14,7 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "workflow-coda",
+    "biopython>=1.88",
 ]
 
 [project.optional-dependencies]
@@ -110,8 +111,9 @@ warn_redundant_casts = true
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["plotly", "plotly.*"]
+module = ["plotly", "plotly.*", "Bio", "Bio.*"]
 ignore_missing_imports = true
+
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
