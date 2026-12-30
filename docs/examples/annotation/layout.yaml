@@ -97,3 +97,43 @@ tabs:
           caption: >-
             Exact record selection limits the table to this record.
             The pseudo qualifier is retained as an empty supplied value.
+
+  - title: Circular annotation plots
+    components:
+      - id: bio.genome_annotation
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_circular.1
+          layout: circular
+          feature_types: [CDS, tRNA, misc_feature]
+          group_by: type
+          tick_step: 3000
+          caption: >-
+            Circular presentation of the synthetic circular record.
+            Coordinates increase clockwise from twelve o'clock.
+            Compound features retain separate parts on the same lane.
+
+      - id: bio.genome_annotation
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_circular.1
+          layout: circular
+          feature_types: [CDS, tRNA, misc_feature]
+          group_by: qualifier:function
+          tick_step: 3000
+          caption: >-
+            Supplied functional categories determine colors.
+            Missing function qualifiers use the muted theme color.
+            These synthetic assignments are not inferred annotations.
+
+      - id: bio.genome_annotation
+        parameters:
+          artifact: org.example.annotations
+          record_id: synthetic_linear.1
+          layout: circular
+          feature_types: [CDS, rRNA]
+          group_by: type
+          tick_step: 1000
+          caption: >-
+            A linear record can be presented circularly for comparison.
+            This visual layout does not imply circular biological topology.

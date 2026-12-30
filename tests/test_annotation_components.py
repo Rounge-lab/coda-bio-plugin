@@ -180,3 +180,38 @@ def test_one_based_and_between_base_locations() -> None:
     )
     assert format_location(ordinary, 100) == "complement(11..20)"
     assert format_location(between, 100) == "10^11"
+
+
+def test_circular_component_dispatch_and_topology_notice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ctx, _store = context(genbank())
+    builder = Mock(
+        return_value=(
+            Mock(),
+            "Circular presentation",
+            Mock(),
+        )
+    )
+    monkeypatch.setattr(components, "build_circular_annotation", builder)
+    monkeypatch.setattr(
+        components.RenderedComponent,
+        "from_figure",
+        Mock(return_value=components.RenderedComponent.from_html("<div>figure</div>")),
+    )
+
+    result = components.render_genome(
+        ctx,
+        placement(),
+        {
+            "artifact": "org.example.annotations",
+            "layout": "circular",
+            "tick_step": 25,
+        },
+    )
+
+    builder.assert_called_once()
+    assert builder.call_args.kwargs["tick_step"] == 25
+    assert result.html is not None
+    assert "does not establish circular topology" in result.html
+    assert "clockwise" in result.html

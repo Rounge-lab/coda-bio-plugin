@@ -15,6 +15,7 @@ from ..shared.rendering import (
 from .model import AnnotatedRecord, AnnotationCollection
 
 type AnnotationView = Literal["overview", "table", "plot"]
+type AnnotationLayout = Literal["linear", "circular"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +28,7 @@ class AnnotationSpec:
     feature_types: tuple[str, ...] = ("CDS", "tRNA", "rRNA")
     group_by: str = "type"
     tick_step: int | None = None
+    layout: AnnotationLayout = "linear"
 
 
 def _tick_step(
@@ -134,10 +136,10 @@ def parse_annotation_parameters(
         )
 
     layout = parameters.get("layout", "linear")
-    if layout != "linear":
+    if layout not in ("linear", "circular"):
         raise ValueError(
-            f"{component_id}: parameter 'layout' currently supports only "
-            f"'linear', got {layout!r}"
+            f"{component_id}: parameter 'layout' must be "
+            f"'linear' or 'circular', got {layout!r}"
         )
     return AnnotationSpec(
         common=common,
@@ -146,6 +148,7 @@ def parse_annotation_parameters(
         feature_types=_feature_types(component_id, parameters),
         group_by=_group_by(component_id, parameters),
         tick_step=_tick_step(component_id, parameters),
+        layout="circular" if layout == "circular" else "linear",
     )
 
 

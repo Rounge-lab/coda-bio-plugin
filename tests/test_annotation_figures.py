@@ -6,7 +6,12 @@ from Bio.SeqFeature import CompoundLocation, SeqFeature, SimpleLocation
 from Bio.SeqRecord import SeqRecord
 from workflow_coda.theme import DEFAULT_THEME_PAIR
 
-from coda_bio_plugin.annotation.figures import build_linear_annotation, genomic_ticks
+from coda_bio_plugin.annotation.figures import (
+    build_circular_annotation,
+    build_linear_annotation,
+    circular_ticks,
+    genomic_ticks,
+)
 from coda_bio_plugin.annotation.grouping import feature_group
 from coda_bio_plugin.annotation.layout import build_linear_layout
 from coda_bio_plugin.annotation.model import (
@@ -191,3 +196,70 @@ def test_configured_ticks_reach_plotly_axis() -> None:
 
     assert list(axis["ticktext"]) == ["1", "25", "50", "75", "100"]
     assert list(axis["tickvals"]) == [0.5, 24.5, 49.5, 74.5, 99.5]
+
+
+def test_circular_figure_retains_compound_parts() -> None:
+    source = record()
+    figure, description, binding = build_circular_annotation(
+        DEFAULT_THEME_PAIR,
+        source,
+        source.features,
+        build_linear_layout(source.features),
+        group_by="type",
+        tick_step=25,
+    )
+    payload = figure.to_plotly_json()
+    traces = payload["data"]
+    polygons = [trace for trace in traces if trace.get("fill") == "toself"]
+
+    assert len(polygons) == 3
+    assert [trace["showlegend"] for trace in polygons] == [True, False, True]
+    assert polygons[0]["legendgroup"] == polygons[1]["legendgroup"]
+    assert all(len(trace["x"]) > 5 for trace in polygons)
+    assert "&lt;capsid&gt;" in polygons[0]["hovertemplate"]
+
+    assert payload["layout"]["xaxis"]["visible"] is False
+    assert payload["layout"]["xaxis"]["rangeslider"]["visible"] is False
+    assert payload["layout"]["yaxis"]["scaleanchor"] == "x"
+    assert payload["layout"]["yaxis"]["scaleratio"] == 1
+    assert "2 drawable source features" in description
+    assert "clockwise" in description
+
+    for theme, style in (
+        (DEFAULT_THEME_PAIR.light, binding.light),
+        (DEFAULT_THEME_PAIR.dark, binding.dark),
+    ):
+        assert len(style.traces) == len(traces)
+        assert style.traces[0]["line.color"] == theme.colors["border"]
+        assert style.traces[2]["textfont.color"] == theme.colors["muted"]
+        assert "xaxis.range" not in style.layout
+        assert "yaxis.range" not in style.layout
+
+
+def test_circular_ticks_do_not_duplicate_origin_labels() -> None:
+    positions, labels = circular_ticks(12000, 3000)
+    assert labels == ("1", "3000", "6000", "9000")
+    assert positions == (0.5, 2999.5, 5999.5, 8999.5)
+
+
+def test_circular_missing_group_uses_muted_color() -> None:
+    source = record()
+    figure, _, binding = build_circular_annotation(
+        DEFAULT_THEME_PAIR,
+        source,
+        source.features,
+        build_linear_layout(source.features),
+        group_by="qualifier:function",
+    )
+    traces = figure.to_plotly_json()["data"]
+    polygon_indices = [
+        index for index, trace in enumerate(traces) if trace.get("fill") == "toself"
+    ]
+
+    assert len(polygon_indices) == 3
+    for index in polygon_indices:
+        assert traces[index]["fillcolor"] == DEFAULT_THEME_PAIR.light.colors["muted"]
+        assert (
+            binding.dark.traces[index]["fillcolor"]
+            == (DEFAULT_THEME_PAIR.dark.colors["muted"])
+        )

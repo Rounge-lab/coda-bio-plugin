@@ -15,7 +15,7 @@ from workflow_coda.context import RenderContext
 from workflow_coda.errors import ArtifactUnavailableError
 
 from ..shared.component_assets import BIO_CSS, BIO_TABLE_CSS, BIO_TABLE_JS
-from .figures import build_linear_annotation
+from .figures import build_circular_annotation, build_linear_annotation
 from .grouping import ordered_groups
 from .layout import build_linear_layout
 from .model import AnnotationCollection
@@ -181,14 +181,38 @@ def render_genome(
         )
         return RenderedComponent.from_html(wrap(body, spec))
 
+    if spec.layout == "circular":
+        body += paragraph(
+            "Circular presentation places the origin at twelve o'clock, "
+            "with genomic coordinates increasing clockwise. Forward arrows "
+            "point clockwise and reverse arrows counterclockwise. "
+            "Concentric lanes follow the existing strand-band ordering; "
+            "they are not separate biological molecules. "
+            "Nearby coordinate labels around the origin are suppressed."
+        )
+        if record.topology != "circular":
+            body += paragraph(
+                f"This record's reported topology is {record.topology!r}. "
+                "Circular presentation does not establish circular topology."
+            )
+        builder = build_circular_annotation
+    else:
+        body += paragraph(
+            "This is a linear presentation. Origin-spanning compound parts "
+            "remain at opposite ends of the axis. Use the horizontal range "
+            "slider to select a genomic interval."
+        )
+        builder = build_linear_annotation
+
     body += paragraph(
         "Arrows indicate reported strand direction. Unknown or mixed strands "
         "are nondirectional. Compound parts share a lane and remain separate; "
         "only the terminal part receives an arrowhead. Fuzzy endpoints use "
         "nominal coordinates. Joined and ordered parts have no connecting "
-        "line, and origin-spanning parts remain at opposite ends of the axis."
+        "line. Labels appear where the initial-view fit estimate permits; "
+        "complete names remain available in hover."
     )
-    figure, description, binding = build_linear_annotation(
+    figure, description, binding = builder(
         context.theme,
         record,
         selected,
@@ -225,7 +249,9 @@ ANNOTATION_COMPONENTS: Final[tuple[ReportComponent, ...]] = (
     ReportComponent(
         id="bio.genome_annotation",
         title="Genome annotation",
-        description="Linear genome annotations with reported strand direction.",
+        description=(
+            "Linear or circular genome annotations with reported strand direction."
+        ),
         render=render_genome,
         chrome=ComponentChrome.CARD,
         css=BIO_CSS,

@@ -44,7 +44,7 @@ def test_plot_defaults() -> None:
     [
         {"include_table": True},
         {"max_visible_rows": 10},
-        {"layout": "circular"},
+        {"layout": "radial"},
         {"group_by": "product"},
         {"group_by": "qualifier:"},
         {"feature_types": "CDS"},
@@ -131,3 +131,24 @@ def test_tick_step_parameter() -> None:
         view="plot",
     )
     assert spec.tick_step == 1000
+
+
+def test_circular_layout_parameter() -> None:
+    spec = parse_annotation_parameters(
+        "bio.genome_annotation",
+        {
+            "artifact": "org.example.annotations",
+            "layout": "circular",
+        },
+        view="plot",
+    )
+    assert spec.layout == "circular"
+
+
+def test_default_layout_is_linear() -> None:
+    spec = parse_annotation_parameters(
+        "bio.genome_annotation",
+        {"artifact": "org.example.annotations"},
+        view="plot",
+    )
+    assert spec.layout == "linear"
