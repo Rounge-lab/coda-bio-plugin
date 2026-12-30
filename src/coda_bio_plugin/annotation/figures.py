@@ -3,6 +3,7 @@
 import html
 import math
 
+from Bio.SeqFeature import SeqFeature, UnknownPosition
 from workflow_coda.artifact_store import JsonValue
 from workflow_coda.theme import Theme, ThemePair
 
@@ -49,12 +50,108 @@ def _feature_label(feature: AnnotatedFeature) -> str:
     return ""
 
 
+_TRANSLATION_PREVIEW_LENGTH = 160
+_TRANSLATION_LINE_LENGTH = 40
+
+
+def _location_hover_entries(
+    feature: AnnotatedFeature,
+    record_length: int,
+    part_index: int | None,
+) -> list[tuple[str, str]]:
+    """Describe nominal coordinates without flattening compound structure."""
+    location = feature.source.location
+    if location is None:
+        return []
+
+    entries: list[tuple[str, str]] = []
+    parts = location.parts
+    known_endpoints = all(
+        not isinstance(part.start, UnknownPosition)
+        and not isinstance(part.end, UnknownPosition)
+        for part in parts
+    )
+    entirely_local = all(part.ref is None and part.ref_db is None for part in parts)
+
+    # A common bounding span is meaningful only within one local coordinate
+    # system. Remote coordinates remain in the full location representation.
+    if known_endpoints and entirely_local:
+        start = min(int(part.start) for part in parts)
+        end = max(int(part.end) for part in parts)
+        if start < end:
+            entries.extend(
+                (
+                    ("Nominal span start", f"{start + 1} bp"),
+                    ("Nominal span end", f"{end} bp"),
+                )
+            )
+
+    if known_endpoints:
+        entries.append(
+            (
+                "Feature length",
+                f"{len(location)} bp (sum of parts)",
+            )
+        )
+
+    if len(parts) > 1 and part_index is not None:
+        part = parts[part_index]
+        part_feature = AnnotatedFeature(
+            feature.source_index,
+            SeqFeature(location=part, type=feature.type),
+        )
+        entries.append(
+            (
+                "Drawn part",
+                f"{part_index + 1} of {len(parts)}: "
+                f"{format_location(part_feature, record_length)}",
+            )
+        )
+
+    return entries
+
+
+def _translation_hover_entries(
+    feature: AnnotatedFeature,
+) -> list[tuple[str, str]]:
+    """Preview reported translations without computing or modifying them."""
+    entries: list[tuple[str, str]] = []
+    values = feature.qualifier_values("translation")
+
+    for index, value in enumerate(values, start=1):
+        suffix = f" {index}" if len(values) > 1 else ""
+        if not value:
+            entries.append((f"Reported translation{suffix}", "Empty supplied value"))
+            continue
+
+        preview = value[:_TRANSLATION_PREVIEW_LENGTH]
+        wrapped = "\n".join(
+            preview[offset : offset + _TRANSLATION_LINE_LENGTH]
+            for offset in range(0, len(preview), _TRANSLATION_LINE_LENGTH)
+        )
+        if len(value) > _TRANSLATION_PREVIEW_LENGTH:
+            wrapped += (
+                f"\n… Showing first {_TRANSLATION_PREVIEW_LENGTH} "
+                f"of {len(value)} characters."
+            )
+
+        entries.extend(
+            (
+                (f"Reported translation{suffix}", wrapped),
+                (f"Reported translation length{suffix}", f"{len(value)} aa"),
+            )
+        )
+
+    return entries
+
+
 def _hover(
     record: AnnotatedRecord,
     feature: AnnotatedFeature,
     group_label: str,
     *,
     fuzzy: bool,
+    part_index: int | None = None,
 ) -> str:
     entries = [
         ("Record", record.id),
@@ -63,16 +160,28 @@ def _hover(
         ("Location", format_location(feature, record.length)),
         ("Group", group_label),
     ]
+    entries.extend(_location_hover_entries(feature, record.length, part_index))
+
     for key in ("locus_tag", "gene", "product", "function"):
         values = feature.qualifier_values(key)
         if values:
             entries.append((key, "; ".join(values)))
+
+    entries.extend(_translation_hover_entries(feature))
+
     if fuzzy:
         entries.append(("Geometry", "Nominal coordinates; fuzzy endpoint"))
-    return "<br>".join(
-        f"{html.escape(label, quote=False)}: {html.escape(value, quote=False)}"
-        for label, value in entries
-    )
+
+    def format_entry(label: str, value: str) -> str:
+        is_translation = (
+            label == "Reported translation"
+            or label.removeprefix("Reported translation ").isdigit()
+        )
+        separator = "<br>" if is_translation else " "
+        escaped_value = html.escape(value, quote=False).replace("\n", "<br>")
+        return f"{html.escape(label, quote=False)}:{separator}{escaped_value}"
+
+    return "<br>".join(format_entry(label, value) for label, value in entries)
 
 
 def genomic_ticks(
@@ -149,6 +258,13 @@ def build_linear_annotation(
                 direction=direction,
                 head_length=max(1.0, record.length * 0.008),
             )
+            hover_text = _hover(
+                record,
+                placed.feature,
+                group.label,
+                fuzzy=part.fuzzy,
+                part_index=part.source_part_index,
+            )
             color = _color(pair.light, reference)
             figure.add_trace(
                 go.Scatter(
@@ -162,15 +278,8 @@ def build_linear_annotation(
                     legendgroup=str(groups.index(group)),
                     showlegend=group.key not in seen,
                     hoveron="fills",
-                    hovertemplate=(
-                        _hover(
-                            record,
-                            placed.feature,
-                            group.label,
-                            fuzzy=part.fuzzy,
-                        )
-                        + "<extra></extra>"
-                    ),
+                    hovertext=hover_text,
+                    hoverinfo="text",
                 )
             )
             seen.add(group.key)
@@ -200,7 +309,8 @@ def build_linear_annotation(
                         name=html.escape(group.label, quote=False),
                         legendgroup=str(groups.index(group)),
                         showlegend=False,
-                        hoverinfo="skip",
+                        hovertext=[hover_text],
+                        hovertemplate="%{hovertext}<extra></extra>",
                         cliponaxis=True,
                     )
                 )
@@ -217,6 +327,7 @@ def build_linear_annotation(
         autosize=True,
         height=max(360, 230 + layout.lane_count * 36),
         dragmode="pan",
+        hovermode="closest",
         uirevision=f"annotation:{record.id}",
         xaxis={
             "type": "linear",
@@ -429,6 +540,13 @@ def build_circular_annotation(
                 direction=direction,
                 head_length=max(1.0, record.length * 0.008),
             )
+            hover_text = _hover(
+                record,
+                placed.feature,
+                group.label,
+                fuzzy=part.fuzzy,
+                part_index=part.source_part_index,
+            )
             figure.add_trace(
                 go.Scatter(
                     x=x,
@@ -441,15 +559,8 @@ def build_circular_annotation(
                     legendgroup=legend_group,
                     showlegend=group.key not in seen,
                     hoveron="fills",
-                    hovertemplate=(
-                        _hover(
-                            record,
-                            placed.feature,
-                            group.label,
-                            fuzzy=part.fuzzy,
-                        )
-                        + "<extra></extra>"
-                    ),
+                    hovertext=hover_text,
+                    hoverinfo="text",
                 )
             )
             seen.add(group.key)
@@ -499,7 +610,8 @@ def build_circular_annotation(
                         name=html.escape(group.label, quote=False),
                         legendgroup=legend_group,
                         showlegend=False,
-                        hoverinfo="skip",
+                        hovertext=[hover_text],
+                        hovertemplate="%{hovertext}<extra></extra>",
                         cliponaxis=True,
                     )
                 )
@@ -510,6 +622,7 @@ def build_circular_annotation(
         autosize=True,
         height=650,
         dragmode="pan",
+        hovermode="closest",
         uirevision=f"annotation:circular:{record.id}",
         xaxis={
             "type": "linear",

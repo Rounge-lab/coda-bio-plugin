@@ -56,7 +56,11 @@ def _primary_record() -> SeqRecord:
             gene=["terL"],
             product=["Synthetic terminase large subunit"],
             function=["Packaging"],
-            note=["Presentation fixture; translation is intentionally omitted."],
+            translation=["M" + "ACDEFGHIKLMNPQRSTVWY" * 24],
+            note=[
+                "Synthetic reported translation for presentation only; "
+                "not derived from this fixture's nucleotide sequence."
+            ],
         ),
         _feature(
             SimpleLocation(1800, 3000, strand=1),

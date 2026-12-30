@@ -69,8 +69,8 @@ def test_compound_feature_has_one_terminal_arrow() -> None:
     assert len(polygons[1]["x"]) == 6  # Terminal forward arrow.
     assert len(polygons[2]["x"]) == 6  # Reverse arrow.
 
-    assert "&lt;capsid&gt;" in polygons[0]["hovertemplate"]
-    assert "<capsid>" not in polygons[0]["hovertemplate"]
+    assert "&lt;capsid&gt;" in polygons[0]["hovertext"]
+    assert "<capsid>" not in polygons[0]["hovertext"]
     assert "2 drawable source features" in description
     assert [trace["showlegend"] for trace in polygons] == [
         True,
@@ -216,7 +216,7 @@ def test_circular_figure_retains_compound_parts() -> None:
     assert [trace["showlegend"] for trace in polygons] == [True, False, True]
     assert polygons[0]["legendgroup"] == polygons[1]["legendgroup"]
     assert all(len(trace["x"]) > 5 for trace in polygons)
-    assert "&lt;capsid&gt;" in polygons[0]["hovertemplate"]
+    assert "&lt;capsid&gt;" in polygons[0]["hovertext"]
 
     assert payload["layout"]["xaxis"]["visible"] is False
     assert payload["layout"]["xaxis"]["rangeslider"]["visible"] is False
@@ -263,3 +263,39 @@ def test_circular_missing_group_uses_muted_color() -> None:
             binding.dark.traces[index]["fillcolor"]
             == (DEFAULT_THEME_PAIR.dark.colors["muted"])
         )
+
+
+@pytest.mark.parametrize("circular", [False, True])
+def test_feature_hover_configuration(circular: bool) -> None:
+    source = record()
+    builder = build_circular_annotation if circular else build_linear_annotation
+    figure, _, _ = builder(
+        DEFAULT_THEME_PAIR,
+        source,
+        source.features,
+        build_linear_layout(source.features),
+        group_by="type",
+    )
+    payload = figure.to_plotly_json()
+    traces = payload["data"]
+    polygons = [trace for trace in traces if trace.get("fill") == "toself"]
+
+    assert payload["layout"]["hovermode"] == "closest"
+    assert payload["layout"]["dragmode"] == "pan"
+
+    for polygon in polygons:
+        assert polygon["hoveron"] == "fills"
+        assert polygon["hoverinfo"] == "text"
+        assert "Record:" in polygon["hovertext"]
+        assert "Feature length:" in polygon["hovertext"]
+        assert "hovertemplate" not in polygon
+
+    feature_labels = [
+        trace
+        for trace in traces
+        if trace.get("mode") == "text" and "legendgroup" in trace
+    ]
+    for label in feature_labels:
+        assert label["hovertemplate"] == "%{hovertext}<extra></extra>"
+        assert "Record:" in label["hovertext"][0]
+        assert "hoverinfo" not in label
