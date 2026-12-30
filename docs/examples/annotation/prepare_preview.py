@@ -188,14 +188,36 @@ def _secondary_record() -> SeqRecord:
 def main() -> None:
     directory = Path(__file__).resolve().parent
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / "annotations.gb"
 
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
+    with (directory / "annotations.gb").open(
+        "w", encoding="utf-8", newline="\n"
+    ) as handle:
         SeqIO.write(
             [_primary_record(), _secondary_record()],
             handle,
             "genbank",
         )
+
+    # A deliberately labelled presentation variant, not an independent
+    # biological sample. Record IDs remain unchanged across artifacts.
+    variant = _primary_record()
+    variant.description = (
+        "Synthetic circular annotation presentation variant; "
+        "not an independent biological sample"
+    )
+    variant.features = [
+        feature
+        for feature in variant.features
+        if feature.qualifiers.get("locus_tag") != ["SYN_0003"]
+    ]
+    variant.features[1].qualifiers["note"].append(
+        "This artifact is a synthetic presentation variant."
+    )
+
+    with (directory / "annotations-variant.gb").open(
+        "w", encoding="utf-8", newline="\n"
+    ) as handle:
+        SeqIO.write([variant], handle, "genbank")
 
 
 if __name__ == "__main__":

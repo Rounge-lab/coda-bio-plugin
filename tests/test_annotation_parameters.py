@@ -50,6 +50,8 @@ def test_plot_defaults() -> None:
         {"feature_types": "CDS"},
         {"feature_types": ["CDS", "CDS"]},
         {"record_id": ""},
+        {"dimension": "sample"},
+        {"axis": [{"value": "A", "token": "a"}]},
     ],
 )
 def test_invalid_plot_parameters(extra: dict[str, JsonValue]) -> None:
@@ -152,3 +154,31 @@ def test_default_layout_is_linear() -> None:
         view="plot",
     )
     assert spec.layout == "linear"
+
+
+def test_table_axis_requires_dimension() -> None:
+    with pytest.raises(ValueError):
+        parse_annotation_parameters(
+            "bio.annotation_table",
+            {
+                "artifact": "org.example.annotations",
+                "axis": [{"value": "A", "token": "a"}],
+            },
+            view="table",
+        )
+
+
+def test_dimension_table_shape_accepts_record_selection() -> None:
+    spec = parse_annotation_parameters(
+        "bio.annotation_table",
+        {
+            "artifact": "org.example.annotations.{sample}",
+            "dimension": "sample",
+            "record_id": "shared.1",
+            "max_visible_rows": 5,
+        },
+        view="table",
+        multi=True,
+    )
+    assert spec.record_id == "shared.1"
+    assert spec.policy.max_visible_rows == 5

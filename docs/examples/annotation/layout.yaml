@@ -137,3 +137,47 @@ tabs:
           caption: >-
             A linear record can be presented circularly for comparison.
             This visual layout does not imply circular biological topology.
+
+  - title: Dimension-selected tables
+    components:
+      - id: bio.annotation_overview
+        parameters:
+          artifact: "org.example.annotations.{sample}"
+          dimension: sample
+          max_visible_rows: 12
+          copy_rows: all
+          caption: >-
+            Two labelled synthetic presentation artifacts, not independent
+            biological samples. Record inventory rows retain their artifact
+            binding. Headline totals sum records without deduplication,
+            including the circular record reported in both artifacts.
+
+      - id: bio.annotation_table
+        parameters:
+          artifact: "org.example.annotations.{sample}"
+          dimension: sample
+          axis:
+            - value: Synthetic variant
+              token: variant
+            - value: Synthetic baseline
+              token: baseline
+          record_id: synthetic_circular.1
+          max_visible_rows: 12
+          copy_rows: visible
+          caption: >-
+            Explicit axis order places the variant first. Both artifacts
+            contain the same circular record identifier; their feature rows
+            remain separate and carry dimension provenance. Complete
+            reported translations remain in the qualifier disclosure.
+
+      - id: bio.annotation_table
+        parameters:
+          artifact: "org.example.annotations.{sample}"
+          dimension: sample
+          record_id: synthetic_linear.1
+          max_visible_rows: 8
+          copy_rows: all
+          caption: >-
+            Only the baseline contains this exact record identifier.
+            The variant is available but has no matching record; this is
+            distinct from an unavailable artifact.

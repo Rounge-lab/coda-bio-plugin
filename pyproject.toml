@@ -154,7 +154,9 @@ docs-preview-dir = "python -c \"from pathlib import Path; Path('docs/source/_sta
 
 docs-annotation-prepare = { cmd = "python docs/examples/annotation/prepare_preview.py" }
 docs-annotation-verify = { cmd = "workflow-coda verify verified-manifest.json annotations.gb --id annotation --type org.example.annotations --format bio.genbank --schema-version 1.0 --producer-name \"Synthetic annotation example\" --producer-version 1.0", cwd = "docs/examples/annotation", depends-on = ["docs-annotation-prepare"] }
-docs-preview-annotation = { cmd = "workflow-coda build docs/examples/annotation/verified-manifest.json docs/examples/annotation/layout.yaml -o docs/source/_static/previews/annotation.html", depends-on = ["docs-preview-dir", "docs-annotation-verify"] }
+docs-annotation-variant-verify = { cmd = "workflow-coda verify verified-variant-manifest.json annotations-variant.gb --id annotation-variant --type org.example.annotations.variant --format bio.genbank --schema-version 1.0 --producer-name \"Synthetic annotation variant\" --producer-version 1.0", cwd = "docs/examples/annotation", depends-on = ["docs-annotation-prepare"] }
+docs-annotation-multi-prepare = { cmd = "python docs/examples/annotation/prepare_multi_preview.py", depends-on = ["docs-annotation-verify", "docs-annotation-variant-verify"] }
+docs-preview-annotation = { cmd = "workflow-coda build docs/examples/annotation/verified-manifest.json docs/examples/annotation/layout.yaml -o docs/source/_static/previews/annotation.html", depends-on = ["docs-preview-dir", "docs-annotation-multi-prepare"] }
 
 docs-checkv-verify = { cmd = "workflow-coda verify verified-manifest.json quality_summary.tsv --id checkv --type org.example.checkv --format bio.checkv_quality_summary --schema-version 1.0 --producer-name \"CheckV example\" --producer-version 1.0", cwd = "docs/examples/checkv" }
 docs-checkv-multi-prepare = { cmd = "python docs/examples/checkv/prepare_multi_preview.py", depends-on = ["docs-checkv-verify"] }

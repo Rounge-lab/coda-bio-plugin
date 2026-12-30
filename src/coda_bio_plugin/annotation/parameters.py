@@ -104,6 +104,7 @@ def parse_annotation_parameters(
     parameters: ComponentParameters,
     *,
     view: AnnotationView,
+    multi: bool = False,
 ) -> AnnotationSpec:
     """Validate configuration before artifact access."""
     extra = (
@@ -114,16 +115,21 @@ def parse_annotation_parameters(
     if view == "table":
         extra |= {"record_id"}
 
+    if multi:
+        if view == "plot":
+            raise ValueError(f"{component_id}: genome plots do not support dimensions")
+        extra |= {"dimension", "axis"}
+
     common = parse_parameters(
         component_id,
         parameters,
         supports_table=False,
         extra_parameters=extra,
     )
-    if "{" in common.artifact_type or "}" in common.artifact_type:
+    if not multi and ("{" in common.artifact_type or "}" in common.artifact_type):
         raise ValueError(
-            f"{component_id}: artifact must be a concrete address; "
-            "annotation components do not support placeholders"
+            f"{component_id}: artifact must be a concrete address "
+            "unless dimension is supplied"
         )
 
     if view != "plot":

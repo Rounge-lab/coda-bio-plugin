@@ -1,4 +1,4 @@
-"""GenBank overview, feature table, and linear genome components."""
+"""GenBank record overviews, complete feature tables, and genome plots."""
 
 import html
 from dataclasses import replace
@@ -15,11 +15,19 @@ from workflow_coda.context import RenderContext
 from workflow_coda.errors import ArtifactUnavailableError
 
 from ..shared.component_assets import BIO_CSS, BIO_TABLE_CSS, BIO_TABLE_JS
+from .cohort import (
+    SampleAnnotations,
+    parse_cohort_parameters,
+    pooled_collection,
+    read_cohort,
+    selected_records,
+    unavailable_message,
+)
 from .figures import build_circular_annotation, build_linear_annotation
 from .grouping import ordered_groups
 from .layout import build_linear_layout
 from .model import AnnotationCollection
-from .parameters import parse_annotation_parameters, select_records
+from .parameters import AnnotationView, parse_annotation_parameters, select_records
 from .rendering import paragraph, read_collection, wrap
 from .tables import (
     RNA_TYPES,
@@ -53,12 +61,118 @@ def _stats(collection: AnnotationCollection) -> str:
     )
 
 
+def _availability_notice(samples: tuple[SampleAnnotations, ...]) -> str:
+    included = sum(sample.collection is not None for sample in samples)
+    body = paragraph(f"Included {included} of {len(samples)} selected artifacts.")
+    for sample in samples:
+        if sample.collection is None:
+            body += paragraph(
+                f"{sample.address.binding.value}: unavailable — {sample.unavailable}"
+            )
+    return body
+
+
+def _render_dimension(
+    context: RenderContext,
+    parameters: ComponentParameters,
+    *,
+    view: AnnotationView,
+) -> RenderedComponent:
+    component_id = (
+        "bio.annotation_overview" if view == "overview" else "bio.annotation_table"
+    )
+    try:
+        spec, multi = parse_cohort_parameters(
+            context,
+            component_id,
+            parameters,
+            view=view,
+        )
+        samples = read_cohort(context, component_id, spec, multi)
+    except ArtifactUnavailableError as exc:
+        return RenderedComponent.unavailable(str(exc))
+
+    if not any(sample.collection is not None for sample in samples):
+        return RenderedComponent.unavailable(unavailable_message(component_id, samples))
+
+    collection, provenance = pooled_collection(samples, multi.dimension)
+    availability = _availability_notice(samples)
+
+    if view == "overview":
+        body = (
+            _stats(collection)
+            + availability
+            + overview_table_html(
+                context,
+                collection,
+                spec.policy,
+                provenance=provenance,
+            )
+            + paragraph(
+                "Counts represent source features, not unique genes or "
+                "location parts. Other features exclude source, CDS, tRNA, "
+                "and rRNA. RNA totals include tRNA, rRNA, ncRNA, and tmRNA. "
+                "Totals sum records across included artifacts without "
+                "deduplication. Records shared between artifacts may be "
+                "counted more than once."
+            )
+            + overview_details_html(
+                context,
+                collection,
+                spec.policy,
+                provenance=provenance,
+            )
+        )
+        if not any(
+            feature.type != "source"
+            for record in collection.records
+            for feature in record.features
+        ):
+            body += paragraph(
+                "No non-source annotations were reported.",
+                empty=True,
+            )
+    else:
+        records, unmatched = selected_records(
+            samples,
+            spec.record_id,
+            component_id=component_id,
+        )
+        body = availability
+        if unmatched:
+            body += paragraph(
+                f"No matching record for record_id {spec.record_id!r} in: "
+                + ", ".join(unmatched)
+                + ". These artifacts are available."
+            )
+        body += feature_table_html(
+            context,
+            records,
+            spec.policy,
+            provenance=provenance,
+        )
+        body += paragraph(
+            "Each row represents one source feature. Dimension labels retain "
+            "artifact provenance; record IDs and feature indexes remain "
+            "source-local. Records are concatenated without deduplication. "
+            "Qualifier summaries use JSON arrays to preserve multiple and "
+            "empty values. Complete values are retained in the disclosure. "
+            "Locations use one-based notation."
+        )
+        if not any(record.features for record in records):
+            body += paragraph("No features were reported.", empty=True)
+
+    return RenderedComponent.from_html(wrap(body, spec))
+
+
 def render_overview(
     context: RenderContext,
     _info: PlacementInfo,
     parameters: ComponentParameters,
 ) -> RenderedComponent:
     component_id = "bio.annotation_overview"
+    if "dimension" in parameters:
+        return _render_dimension(context, parameters, view="overview")
     spec = parse_annotation_parameters(component_id, parameters, view="overview")
     try:
         collection = read_collection(context, component_id, spec)
@@ -91,6 +205,8 @@ def render_table(
     parameters: ComponentParameters,
 ) -> RenderedComponent:
     component_id = "bio.annotation_table"
+    if "dimension" in parameters:
+        return _render_dimension(context, parameters, view="table")
     spec = parse_annotation_parameters(component_id, parameters, view="table")
     try:
         collection = read_collection(context, component_id, spec)

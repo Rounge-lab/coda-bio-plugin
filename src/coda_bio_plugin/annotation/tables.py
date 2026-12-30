@@ -1,6 +1,7 @@
 """Record inventories and complete source-feature tables."""
 
 import json
+from dataclasses import dataclass, field
 
 from workflow_coda.context import RenderContext
 from workflow_coda.core.table_parameters import TableValuePolicy
@@ -15,9 +16,35 @@ from workflow_coda.core.table_rendering import (
 from ..shared.rendering import TablePolicy, disclosure_html
 from .grouping import strand_label
 from .locations import format_location
-from .model import AnnotatedRecord, AnnotationCollection
+from .model import AnnotatedRecord, AnnotationCollection, AnnotationDiagnostic
 
 RNA_TYPES = frozenset({"tRNA", "rRNA", "ncRNA", "tmRNA"})
+
+
+@dataclass(frozen=True, slots=True)
+class TableProvenance:
+    """Presentation labels for retained source objects, without rewriting IDs."""
+
+    dimension: str
+    records: dict[int, str] = field(default_factory=dict)
+    diagnostics: dict[int, str] = field(default_factory=dict)
+
+    def columns(self) -> tuple[TableColumn, ...]:
+        return (
+            TableColumn(
+                f"Dimension: {self.dimension}",
+                force_text=True,
+            ),
+        )
+
+    def record_prefix(self, record: AnnotatedRecord) -> tuple[str, ...]:
+        return (self.records[id(record)],)
+
+    def diagnostic_prefix(
+        self,
+        diagnostic: AnnotationDiagnostic,
+    ) -> tuple[str, ...]:
+        return (self.diagnostics[id(diagnostic)],)
 
 
 def _table(
@@ -42,9 +69,12 @@ def overview_table_html(
     context: RenderContext,
     collection: AnnotationCollection,
     policy: TablePolicy,
+    *,
+    provenance: TableProvenance | None = None,
 ) -> str:
     """Inventory every record, counting source features rather than parts."""
     columns = (
+        *(provenance.columns() if provenance else ()),
         TableColumn("Record ID", force_text=True),
         TableColumn("Description", force_text=True),
         TableColumn("Length (bp)"),
@@ -64,6 +94,7 @@ def overview_table_html(
         )
         rows.append(
             (
+                *(provenance.record_prefix(record) if provenance else ()),
                 record.id,
                 record.description,
                 str(record.length),
@@ -81,11 +112,14 @@ def overview_details_html(
     context: RenderContext,
     collection: AnnotationCollection,
     policy: TablePolicy,
+    *,
+    provenance: TableProvenance | None = None,
 ) -> str:
     """Show record metadata, every feature-type count, and parser notices."""
     metadata = _table(
         context,
         (
+            *(provenance.columns() if provenance else ()),
             TableColumn("Record ID", force_text=True),
             TableColumn("Source record index"),
             TableColumn("Name", force_text=True),
@@ -94,6 +128,7 @@ def overview_details_html(
         ),
         tuple(
             (
+                *(provenance.record_prefix(record) if provenance else ()),
                 record.id,
                 str(record.source_index),
                 record.name,
@@ -107,12 +142,18 @@ def overview_details_html(
     counts = _table(
         context,
         (
+            *(provenance.columns() if provenance else ()),
             TableColumn("Record ID", force_text=True),
             TableColumn("Feature type", force_text=True),
             TableColumn("Source feature count"),
         ),
         tuple(
-            (record.id, feature_type, str(count))
+            (
+                *(provenance.record_prefix(record) if provenance else ()),
+                record.id,
+                feature_type,
+                str(count),
+            )
             for record in collection.records
             for feature_type, count in record.feature_counts.items()
         ),
@@ -123,11 +164,13 @@ def overview_details_html(
         diagnostics = _table(
             context,
             (
+                *(provenance.columns() if provenance else ()),
                 TableColumn("Source record index"),
                 TableColumn("Parser diagnostic", force_text=True),
             ),
             tuple(
                 (
+                    *(provenance.diagnostic_prefix(diagnostic) if provenance else ()),
                     (
                         str(diagnostic.record_index)
                         if diagnostic.record_index is not None
@@ -152,9 +195,12 @@ def feature_table_html(
     context: RenderContext,
     records: tuple[AnnotatedRecord, ...],
     policy: TablePolicy,
+    *,
+    provenance: TableProvenance | None = None,
 ) -> str:
     """Display every source feature and retain complete qualifier values."""
     columns = (
+        *(provenance.columns() if provenance else ()),
         TableColumn("Record ID", force_text=True),
         TableColumn("Source feature index"),
         TableColumn("Type", force_text=True),
@@ -167,6 +213,7 @@ def feature_table_html(
     )
     rows = tuple(
         (
+            *(provenance.record_prefix(record) if provenance else ()),
             record.id,
             str(feature.source_index),
             feature.type,
@@ -191,6 +238,7 @@ def feature_table_html(
                 if not values:
                     qualifier_rows.append(
                         (
+                            *(provenance.record_prefix(record) if provenance else ()),
                             record.id,
                             str(feature.source_index),
                             key,
@@ -202,6 +250,7 @@ def feature_table_html(
                 for index, value in enumerate(values, start=1):
                     qualifier_rows.append(
                         (
+                            *(provenance.record_prefix(record) if provenance else ()),
                             record.id,
                             str(feature.source_index),
                             key,
@@ -214,6 +263,7 @@ def feature_table_html(
     qualifiers = _table(
         context,
         (
+            *(provenance.columns() if provenance else ()),
             TableColumn("Record ID", force_text=True),
             TableColumn("Source feature index"),
             TableColumn("Qualifier", force_text=True),
