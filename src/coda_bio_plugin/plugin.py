@@ -3,6 +3,8 @@ from importlib import metadata
 from workflow_coda.components import PluginMetadata
 from workflow_coda.plugins import ReportPlugin
 
+from .annotation.components import ANNOTATION_COMPONENTS
+from .annotation.verifier import GENBANK_VERIFIER
 from .checkv.components import CHECKV_COMPONENTS
 from .checkv.multi_components import CHECKV_MULTI_COMPONENTS
 from .checkv.verifier import CHECKV_VERIFIER
@@ -42,6 +44,7 @@ def get_plugin() -> ReportPlugin:
             + CHECKV_COMPONENTS
             + CHECKV_MULTI_COMPONENTS
             + TAXONOMY_COMPONENTS
+            + ANNOTATION_COMPONENTS
         ),
         artifact_verifiers=(
             FASTQC_VERIFIER,
@@ -49,5 +52,6 @@ def get_plugin() -> ReportPlugin:
             *QUAST_VERIFIERS,
             CHECKV_VERIFIER,
             *TAXONOMY_VERIFIERS,
+            GENBANK_VERIFIER,
         ),
     )

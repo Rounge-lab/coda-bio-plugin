@@ -11,6 +11,7 @@ docs/examples/build/
 .aider.tags.cache*
 .aider.prompt.md
 docs/examples/*/*verified-manifest.json
+docs/examples/*/*verified*manifest.json
 *report.html
 /docs/source/_static/previews/
 
@@ -26,3 +27,5 @@ docs/examples/fastp/fastp-variant-*
 # Generated taxonomy artifacts
 docs/examples/taxonomy/*.tsv
 docs/examples/taxonomy/*.json
+# Generated annotation artifacts
+docs/examples/annotation/*.gb

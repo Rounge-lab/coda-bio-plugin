@@ -17,7 +17,6 @@ from workflow_coda.components import (
 from workflow_coda.context import RenderContext
 from workflow_coda.errors import ArtifactReadError, ArtifactUnavailableError
 
-from ..shared.assets import load_css
 from ..shared.component_assets import BIO_TABLE_CSS, BIO_TABLE_JS
 from ..shared.rendering import (
     RenderSpec,
@@ -41,15 +40,7 @@ _TABLE_PARAMETERS: Final[frozenset[str]] = frozenset(
     {"max_visible_rows", "copy_rows", "round_digits"}
 )
 _NAMESPACE: Final[str] = "coda-bio"
-CHECKV_CSS: Final[str] = (
-    BIO_TABLE_CSS
-    + "\n"
-    + load_css(
-        "coda_bio_plugin",
-        "assets/checkv.css",
-        distribution="coda-bio-plugin",
-    )
-)
+CHECKV_CSS: Final[str] = BIO_TABLE_CSS
 _METHOD_EXPLANATION: Final[str] = (
     "Method labels are reported by CheckV. HMM-based lower bounds and "
     "AAI-based estimates are not interchangeable point estimates."
