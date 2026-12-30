@@ -13,6 +13,7 @@ from ..shared.figures import (
 )
 from .grouping import feature_group, ordered_groups
 from .layout import LinearLayout, arrow_polygon
+from .locations import format_location
 from .model import AnnotatedFeature, AnnotatedRecord
 
 
@@ -46,7 +47,7 @@ def _hover(
         ("Record", record.id),
         ("Feature", str(feature.source_index)),
         ("Type", feature.type),
-        ("Location", str(feature.source.location)),
+        ("Location", format_location(feature, record.length)),
         ("Group", group_label),
     ]
     for key in ("locus_tag", "gene", "product", "function"):
