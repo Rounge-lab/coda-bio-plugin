@@ -26,6 +26,22 @@ class AnnotationSpec:
     record_id: str | None = None
     feature_types: tuple[str, ...] = ("CDS", "tRNA", "rRNA")
     group_by: str = "type"
+    tick_step: int | None = None
+
+
+def _tick_step(
+    component_id: str,
+    parameters: ComponentParameters,
+) -> int | None:
+    if "tick_step" not in parameters:
+        return None
+    value = parameters["tick_step"]
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(
+            f"{component_id}: parameter 'tick_step' must be a "
+            f"strictly positive integer in bp, got {value!r}"
+        )
+    return value
 
 
 def _record_id(
@@ -89,7 +105,7 @@ def parse_annotation_parameters(
 ) -> AnnotationSpec:
     """Validate configuration before artifact access."""
     extra = (
-        frozenset({"record_id", "layout", "feature_types", "group_by"})
+        frozenset({"record_id", "layout", "feature_types", "group_by", "tick_step"})
         if view == "plot"
         else frozenset({"max_visible_rows", "copy_rows"})
     )
@@ -129,6 +145,7 @@ def parse_annotation_parameters(
         record_id=_record_id(component_id, parameters),
         feature_types=_feature_types(component_id, parameters),
         group_by=_group_by(component_id, parameters),
+        tick_step=_tick_step(component_id, parameters),
     )
 
 

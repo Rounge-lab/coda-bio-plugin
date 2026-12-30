@@ -1,6 +1,5 @@
 """Deterministic categorical groups independent of plot geometry."""
 
-import json
 from dataclasses import dataclass
 
 from .model import AnnotatedFeature
@@ -50,8 +49,8 @@ def feature_group(
     values = feature.qualifier_values(key)
     if not values:
         return FeatureGroup(("missing", key), "Not supplied", missing=True)
-    # JSON notation makes multivalue labels unambiguous and retains empties.
-    label = values[0] if len(values) == 1 and values[0] else json.dumps(values)
+    # Presentation labels are readable; category identity retains exact values.
+    label = "; ".join(value if value else "(empty value)" for value in values)
     return FeatureGroup(("qualifier", key, *values), label)
 
 

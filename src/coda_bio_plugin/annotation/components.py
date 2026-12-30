@@ -14,7 +14,6 @@ from workflow_coda.components import (
 from workflow_coda.context import RenderContext
 from workflow_coda.errors import ArtifactUnavailableError
 
-from ..shared.assets import load_css
 from ..shared.component_assets import BIO_CSS, BIO_TABLE_CSS, BIO_TABLE_JS
 from .figures import build_linear_annotation
 from .grouping import ordered_groups
@@ -27,12 +26,6 @@ from .tables import (
     feature_table_html,
     overview_details_html,
     overview_table_html,
-)
-
-ANNOTATION_CSS: Final[str] = load_css(
-    "coda_bio_plugin",
-    "assets/annotation.css",
-    distribution="coda-bio-plugin",
 )
 
 
@@ -48,11 +41,11 @@ def _stats(collection: AnnotationCollection) -> str:
         ),
     )
     return (
-        '<dl class="coda-bio-annotation__stats">'
+        '<dl class="coda-bio__stats">'
         + "".join(
-            '<div class="coda-bio-annotation__stat">'
-            f"<dt>{html.escape(label)}</dt>"
-            f"<dd>{value}</dd>"
+            '<div class="coda-bio__stat">'
+            f'<dt class="coda-bio__stat-title">{html.escape(label)}</dt>'
+            f'<dd class="coda-bio__stat-value">{value}</dd>'
             "</div>"
             for label, value in items
         )
@@ -201,6 +194,7 @@ def render_genome(
         selected,
         layout,
         group_by=spec.group_by,
+        tick_step=spec.tick_step,
     )
     result = RenderedComponent.from_figure(
         figure, description=description, theme=binding
@@ -216,7 +210,7 @@ ANNOTATION_COMPONENTS: Final[tuple[ReportComponent, ...]] = (
         description="GenBank records, lengths, topology, and annotation counts.",
         render=render_overview,
         chrome=ComponentChrome.CARD,
-        css=BIO_TABLE_CSS + "\n" + ANNOTATION_CSS,
+        css=BIO_TABLE_CSS,
         js=BIO_TABLE_JS,
     ),
     ReportComponent(
@@ -225,7 +219,7 @@ ANNOTATION_COMPONENTS: Final[tuple[ReportComponent, ...]] = (
         description="Complete GenBank feature rows and qualifier values.",
         render=render_table,
         chrome=ComponentChrome.CARD,
-        css=BIO_TABLE_CSS + "\n" + ANNOTATION_CSS,
+        css=BIO_TABLE_CSS,
         js=BIO_TABLE_JS,
     ),
     ReportComponent(
@@ -234,6 +228,6 @@ ANNOTATION_COMPONENTS: Final[tuple[ReportComponent, ...]] = (
         description="Linear genome annotations with reported strand direction.",
         render=render_genome,
         chrome=ComponentChrome.CARD,
-        css=BIO_CSS + "\n" + ANNOTATION_CSS,
+        css=BIO_CSS,
     ),
 )

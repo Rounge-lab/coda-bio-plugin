@@ -152,6 +152,10 @@ test = { depends-on = ["lint", "typecheck", "pytest"] }
 [tool.pixi.feature.docs.tasks]
 docs-preview-dir = "python -c \"from pathlib import Path; Path('docs/source/_static/previews').mkdir(parents=True, exist_ok=True)\""
 
+docs-annotation-prepare = { cmd = "python docs/examples/annotation/prepare_preview.py" }
+docs-annotation-verify = { cmd = "workflow-coda verify verified-manifest.json annotations.gb --id annotation --type org.example.annotations --format bio.genbank --schema-version 1.0 --producer-name \"Synthetic annotation example\" --producer-version 1.0", cwd = "docs/examples/annotation", depends-on = ["docs-annotation-prepare"] }
+docs-preview-annotation = { cmd = "workflow-coda build docs/examples/annotation/verified-manifest.json docs/examples/annotation/layout.yaml -o docs/source/_static/previews/annotation.html", depends-on = ["docs-preview-dir", "docs-annotation-verify"] }
+
 docs-checkv-verify = { cmd = "workflow-coda verify verified-manifest.json quality_summary.tsv --id checkv --type org.example.checkv --format bio.checkv_quality_summary --schema-version 1.0 --producer-name \"CheckV example\" --producer-version 1.0", cwd = "docs/examples/checkv" }
 docs-checkv-multi-prepare = { cmd = "python docs/examples/checkv/prepare_multi_preview.py", depends-on = ["docs-checkv-verify"] }
 docs-preview-checkv = { cmd = "workflow-coda build docs/examples/checkv/verified-manifest.json docs/examples/checkv/layout.yaml -o docs/source/_static/previews/checkv.html", depends-on = ["docs-preview-dir", "docs-checkv-multi-prepare"] }
@@ -171,7 +175,14 @@ docs-taxonomy-verify = { cmd = "workflow-coda verify verified-manifest.json abun
 docs-taxonomy-multi-prepare = { cmd = "python docs/examples/taxonomy/prepare_multi_preview.py", depends-on = ["docs-taxonomy-verify"] }
 docs-preview-taxonomy = { cmd = "workflow-coda build docs/examples/taxonomy/verified-manifest.json docs/examples/taxonomy/layout.yaml -o docs/source/_static/previews/taxonomy.html", depends-on = ["docs-preview-dir", "docs-taxonomy-multi-prepare"] }
 
-docs-previews = { depends-on = ["docs-preview-fastqc", "docs-preview-fastp", "docs-preview-quast", "docs-preview-checkv", "docs-preview-taxonomy"] }
+docs-previews = { depends-on = [
+    "docs-preview-fastqc",
+    "docs-preview-fastp",
+    "docs-preview-quast",
+    "docs-preview-checkv",
+    "docs-preview-taxonomy",
+    "docs-preview-annotation",
+] }
 docs = { cmd = "sphinx-build -M html ./source ./build --fail-on-warning", cwd = "docs", depends-on = ["docs-previews"] }
 
 docs-clean-previews = "python -c \"from pathlib import Path; [p.unlink() for p in Path('docs/source/_static/previews').glob('*.html')]\""

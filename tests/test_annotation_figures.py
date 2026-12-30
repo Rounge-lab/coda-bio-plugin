@@ -1,11 +1,12 @@
 """Directional feature parts and presentation-only theme bindings."""
 
+import pytest
 from Bio.Seq import Seq
 from Bio.SeqFeature import CompoundLocation, SeqFeature, SimpleLocation
 from Bio.SeqRecord import SeqRecord
 from workflow_coda.theme import DEFAULT_THEME_PAIR
 
-from coda_bio_plugin.annotation.figures import build_linear_annotation
+from coda_bio_plugin.annotation.figures import build_linear_annotation, genomic_ticks
 from coda_bio_plugin.annotation.grouping import feature_group
 from coda_bio_plugin.annotation.layout import build_linear_layout
 from coda_bio_plugin.annotation.model import (
@@ -52,21 +53,36 @@ def test_compound_feature_has_one_terminal_arrow() -> None:
         group_by="type",
     )
     traces = figure.to_plotly_json()["data"]
-    assert len(traces) == 3
-    assert len(traces[0]["x"]) == 5  # Nonterminal rectangle.
-    assert len(traces[1]["x"]) == 6  # Terminal forward arrow.
-    assert len(traces[2]["x"]) == 6  # Reverse arrow.
-    assert "&lt;capsid&gt;" in traces[0]["hovertemplate"]
-    assert "<capsid>" not in traces[0]["hovertemplate"]
+    polygons = [trace for trace in traces if trace.get("fill") == "toself"]
+    labels = [trace for trace in traces if trace.get("mode") == "text"]
+
+    assert len(polygons) == 3
+    assert len(labels) == 1
+    assert list(labels[0]["text"]) == ["&lt;capsid&gt;"]
+
+    assert len(polygons[0]["x"]) == 5  # Nonterminal rectangle.
+    assert len(polygons[1]["x"]) == 6  # Terminal forward arrow.
+    assert len(polygons[2]["x"]) == 6  # Reverse arrow.
+
+    assert "&lt;capsid&gt;" in polygons[0]["hovertemplate"]
+    assert "<capsid>" not in polygons[0]["hovertemplate"]
     assert "2 drawable source features" in description
-    assert [trace["showlegend"] for trace in traces] == [True, False, True]
+    assert [trace["showlegend"] for trace in polygons] == [
+        True,
+        False,
+        True,
+    ]
 
     for style in (binding.light, binding.dark):
         assert len(style.traces) == len(traces)
         assert "xaxis.range" not in style.layout
         assert "yaxis.range" not in style.layout
         for update in style.traces:
-            assert set(update) == {"fillcolor", "line.color"}
+            assert set(update) == {
+                "fillcolor",
+                "line.color",
+                "textfont.color",
+            }
 
 
 def test_missing_qualifier_does_not_collide_with_literal_label() -> None:
@@ -88,3 +104,90 @@ def test_missing_qualifier_does_not_collide_with_literal_label() -> None:
     assert first.key != second.key
     assert first.missing
     assert not second.missing
+
+
+def test_arrow_label_range_slider_and_muted_group() -> None:
+    feature = AnnotatedFeature(
+        1,
+        SeqFeature(
+            SimpleLocation(10, 90, strand=1),
+            type="CDS",
+            qualifiers={"gene": ["demoGene"]},
+        ),
+    )
+    source = AnnotatedRecord(
+        1,
+        SeqRecord(Seq("A" * 100), id="label-demo.1"),
+        (feature,),
+    )
+    figure, _, binding = build_linear_annotation(
+        DEFAULT_THEME_PAIR,
+        source,
+        source.features,
+        build_linear_layout(source.features),
+        group_by="qualifier:function",
+    )
+    payload = figure.to_plotly_json()
+    traces = payload["data"]
+
+    assert len(traces) == 2
+    assert traces[0]["fillcolor"] == DEFAULT_THEME_PAIR.light.colors["muted"]
+    assert traces[1]["mode"] == "text"
+    assert list(traces[1]["text"]) == ["demoGene"]
+    assert traces[0]["legendgroup"] == traces[1]["legendgroup"]
+    assert traces[1]["showlegend"] is False
+
+    axis = payload["layout"]["xaxis"]
+    assert axis["fixedrange"] is False
+    assert axis["rangeslider"]["visible"] is True
+
+    for theme, style in (
+        (DEFAULT_THEME_PAIR.light, binding.light),
+        (DEFAULT_THEME_PAIR.dark, binding.dark),
+    ):
+        assert len(style.traces) == 2
+        assert style.traces[0]["fillcolor"] == theme.colors["muted"]
+        assert style.traces[1]["textfont.color"] == theme.text_on(theme.colors["muted"])
+        assert "xaxis.rangeslider.range" not in style.layout
+        assert "xaxis.range" not in style.layout
+
+
+def test_configured_genomic_ticks() -> None:
+    positions, labels = genomic_ticks(12000, 3000)
+    assert labels == ("1", "3000", "6000", "9000", "12000")
+    assert positions == (0.5, 2999.5, 5999.5, 8999.5, 11999.5)
+
+
+def test_tick_interval_larger_than_record() -> None:
+    positions, labels = genomic_ticks(100, 1000)
+    assert labels == ("1", "100")
+    assert positions == (0.5, 99.5)
+
+
+def test_excessive_ticks_are_rejected() -> None:
+    with pytest.raises(ValueError, match="choose a larger interval"):
+        genomic_ticks(100000, 1)
+
+
+def test_tick_limit_includes_endpoints() -> None:
+    _, labels = genomic_ticks(9990, 10)
+    assert len(labels) == 1000
+
+    with pytest.raises(ValueError, match="choose a larger interval"):
+        genomic_ticks(10000, 10)
+
+
+def test_configured_ticks_reach_plotly_axis() -> None:
+    source = record()
+    figure, _, _ = build_linear_annotation(
+        DEFAULT_THEME_PAIR,
+        source,
+        source.features,
+        build_linear_layout(source.features),
+        group_by="type",
+        tick_step=25,
+    )
+    axis = figure.to_plotly_json()["layout"]["xaxis"]
+
+    assert list(axis["ticktext"]) == ["1", "25", "50", "75", "100"]
+    assert list(axis["tickvals"]) == [0.5, 24.5, 49.5, 74.5, 99.5]

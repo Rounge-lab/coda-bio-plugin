@@ -156,7 +156,7 @@ def test_overview_statistics(
         ctx, placement(), {"artifact": "org.example.annotations"}
     )
     assert result.html is not None
-    assert result.html.count('class="coda-bio-annotation__stat"') == 4
+    assert result.html.count('class="coda-bio__stat"') == 4
     assert "without deduplication" in result.html
 
 

@@ -112,3 +112,22 @@ def test_selection_is_exact() -> None:
             component_id="bio.genome_annotation",
             require_single=True,
         )
+
+
+@pytest.mark.parametrize("value", [None, True, 0, -1, 1.5, "1000"])
+def test_invalid_tick_step(value: JsonValue) -> None:
+    with pytest.raises(ValueError, match="tick_step"):
+        parse_annotation_parameters(
+            "bio.genome_annotation",
+            {"artifact": "org.example.annotations", "tick_step": value},
+            view="plot",
+        )
+
+
+def test_tick_step_parameter() -> None:
+    spec = parse_annotation_parameters(
+        "bio.genome_annotation",
+        {"artifact": "org.example.annotations", "tick_step": 1000},
+        view="plot",
+    )
+    assert spec.tick_step == 1000
